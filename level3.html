@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#162b40">
+  <title>Belowground — Level 3: Vertical Shaft Exploration</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game">
+    <header class="topline">
+      <div>
+        <p class="eyebrow">Shaft survey · Level 03</p>
+        <h1>Vertical shaft exploration</h1>
+      </div>
+      <div class="top-badges">
+        <div class="equipment-status offline" id="shaft-status" role="status" aria-live="polite">
+          <span class="status-led" aria-hidden="true"></span>
+          <span id="shaft-status-text">ELEVATIONS 1/5</span>
+        </div>
+        <a class="level-unlock unlocked" href="index.html">LEVEL 02 · LAB</a>
+        <div class="depth">DEPTH&nbsp; 03</div>
+      </div>
+    </header>
+
+    <div class="frame">
+      <canvas id="mine" width="960" height="540" tabindex="0" role="img"
+        aria-label="Single-screen vertical mining shaft with five elevation levels connected by platforms and climbable ladders. Explore the platforms to map each elevation.">
+        Your browser does not support HTML canvas.
+      </canvas>
+      <section id="shaft-complete" class="mission-success" role="status" aria-live="polite" hidden>
+        <p class="success-eyebrow">SHAFT SURVEY COMPLETE</p>
+        <h2>Vertical route mapped!</h2>
+        <p>All cobalt deposits collected and both depth measurements recorded.</p>
+        <a class="next-level-link" href="index.html">Return to the Lab</a>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <span id="shaft-hint">Explore all 5 shaft elevations. Move between platforms and climb the ladders to discover each level.</span>
+      <span class="keys" aria-label="Controls: A and D or left and right to move; W and S or up and down to climb ladders; Space to jump; E to record measurements">
+        <kbd>←</kbd><kbd>→</kbd><span>move</span>
+        <span class="key-separator">·</span><kbd>↑</kbd><kbd>↓</kbd><span>climb</span>
+        <span class="key-separator">·</span><kbd>Space</kbd><span>jump</span>
+        <span class="key-separator">·</span><kbd>E</kbd><span>measure</span>
+      </span>
+    </footer>
+  </main>
+  <script src="level3.js"></script>
+</body>
+</html>

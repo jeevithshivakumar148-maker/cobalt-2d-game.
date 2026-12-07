@@ -12,7 +12,7 @@
   const level3Unlock = document.querySelector("#level3-unlock");
   const level3UnlockText = document.querySelector("#level3-unlock-text");
   const calibrationSuccess = document.querySelector("#calibration-success");
-  const dismissCalibration = document.querySelector("#dismiss-calibration");
+  const level3Continue = document.querySelector("#level3-continue");
   const level3UnlockKey = "belowground.level3Unlocked";
   let level3Unlocked = localStorage.getItem(level3UnlockKey) === "true";
   const width = 960;
@@ -118,6 +118,8 @@
   function syncLevel3Unlock() {
     level3Unlock.classList.toggle("unlocked", level3Unlocked);
     level3Unlock.classList.toggle("locked", !level3Unlocked);
+    level3Unlock.setAttribute("aria-disabled", String(!level3Unlocked));
+    level3Unlock.tabIndex = level3Unlocked ? 0 : -1;
     level3UnlockText.textContent = level3Unlocked ? "LEVEL 03 UNLOCKED" : "LEVEL 03 LOCKED";
   }
 
@@ -128,13 +130,12 @@
       syncLevel3Unlock();
     }
     calibrationSuccess.hidden = false;
-    dismissCalibration.focus({ preventScroll: true });
+    level3Continue.focus({ preventScroll: true });
   }
 
   syncLevel3Unlock();
-  dismissCalibration.addEventListener("click", () => {
-    calibrationSuccess.hidden = true;
-    canvas.focus({ preventScroll: true });
+  level3Unlock.addEventListener("click", (event) => {
+    if (!level3Unlocked) event.preventDefault();
   });
 
   function path(points) {

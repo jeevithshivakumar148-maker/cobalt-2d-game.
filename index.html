@@ -19,9 +19,9 @@
           <span class="status-led" aria-hidden="true"></span>
           <span id="lab-status-text">0/2 STATIONS ONLINE</span>
         </div>
-        <div class="level-unlock locked" id="level3-unlock" role="status" aria-live="polite">
+        <a class="level-unlock locked" id="level3-unlock" href="level3.html" aria-disabled="true" tabindex="-1">
           <span id="level3-unlock-text">LEVEL 03 LOCKED</span>
-        </div>
+        </a>
         <div class="depth">DEPTH&nbsp; 02</div>
       </div>
     </header>
@@ -36,7 +36,7 @@
         <p class="success-eyebrow">CALIBRATION SUCCESSFUL</p>
         <h2>Level 3 unlocked!</h2>
         <p>Both tube stations are synchronized. Access to the next level is now available.</p>
-        <button id="dismiss-calibration" type="button">Continue</button>
+        <a id="level3-continue" class="next-level-link" href="level3.html">Continue to Level 3</a>
       </section>
     </div>
 

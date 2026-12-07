@@ -211,26 +211,6 @@ h1 {
   line-height: 1.5;
 }
 
-.calibration-success button {
-  padding: 9px 22px;
-  border: 1px solid #8affd5;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #267c70, #31688a);
-  color: #f4fff9;
-  font: 800 11px ui-sans-serif, system-ui, sans-serif;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  cursor: pointer;
-  box-shadow: 0 0 18px #5be3ba35;
-}
-
-.calibration-success button:hover,
-.calibration-success button:focus-visible {
-  background: linear-gradient(135deg, #319c87, #4381a8);
-  outline: 2px solid #c7ffe9;
-  outline-offset: 3px;
-}
-
 .next-level-link {
   display: inline-flex;
   align-items: center;
