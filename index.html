@@ -11,13 +11,16 @@
   <main class="game">
     <header class="topline">
       <div>
-        <p class="eyebrow">Two tube stations · Level 02</p>
+        <p class="eyebrow">Tube calibration · Level 02</p>
         <h1>Barometric tube operations</h1>
       </div>
       <div class="top-badges">
         <div class="equipment-status offline" id="lab-status" role="status" aria-live="polite">
           <span class="status-led" aria-hidden="true"></span>
           <span id="lab-status-text">0/2 STATIONS ONLINE</span>
+        </div>
+        <div class="level-unlock locked" id="level3-unlock" role="status" aria-live="polite">
+          <span id="level3-unlock-text">LEVEL 03 LOCKED</span>
         </div>
         <div class="depth">DEPTH&nbsp; 02</div>
       </div>
@@ -26,16 +29,22 @@
     <div class="frame">
       <canvas id="mine" width="960" height="540" tabindex="0"
         role="img"
-        aria-label="Single-screen underground industrial lab with two separate barometric tube stations. Monitor BARO A for station 1 and BARO C for station 2. Activate each nearby panel with E only when its matching gauge needle is in the green operating range.">
+        aria-label="Single-screen underground industrial lab with two independent barometric tube stations and a central system calibrator. Activate each station when its gauge enters its green range. Once both are stable, wait for BARO A and BARO C to enter their calibration bands, then press E at the central console to calibrate the system.">
         Your browser does not support HTML canvas.
       </canvas>
+      <section id="calibration-success" class="calibration-success" role="status" aria-live="polite" hidden>
+        <p class="success-eyebrow">CALIBRATION SUCCESSFUL</p>
+        <h2>Level 3 unlocked!</h2>
+        <p>Both tube stations are synchronized. Access to the next level is now available.</p>
+        <button id="dismiss-calibration" type="button">Continue</button>
+      </section>
     </div>
 
     <footer class="footer">
-      <span id="hint">Activate both stations: watch each gauge and press E beside its panel in the green range.</span>
-      <span class="keys" aria-label="Controls: left and right or A and D to move; press E beside each tube station when its matching gauge enters its green range">
+      <span id="hint">Activate both stations in their gauge ranges, then calibrate at the central console when both pressures settle.</span>
+      <span class="keys" aria-label="Controls: left and right or A and D to move; press E at each station in its gauge range, then use E at the central calibrator when both readings are ready">
         <kbd>←</kbd><kbd>→</kbd><span>or</span><kbd>A</kbd><kbd>D</kbd><span>move</span>
-        <span class="key-separator">·</span><kbd>E</kbd><span>operate station</span>
+        <span class="key-separator">·</span><kbd>E</kbd><span>interact</span>
       </span>
     </footer>
   </main>

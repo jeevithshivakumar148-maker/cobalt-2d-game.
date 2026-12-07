@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#162b40">
+  <title>Belowground — Level 1: Cobalt Mine</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game">
+    <header class="topline">
+      <div>
+        <p class="eyebrow">Mining assignment · Level 01</p>
+        <h1>Cobalt mine introduction</h1>
+      </div>
+      <div class="top-badges">
+        <div class="equipment-status offline" id="mission-status" role="status" aria-live="polite">
+          <span class="status-led" aria-hidden="true"></span>
+          <span id="mission-status-text">COBALT 0/3</span>
+        </div>
+        <a class="level-unlock locked" id="level2-unlock" href="index.html" aria-disabled="true" tabindex="-1">LEVEL 02 LOCKED</a>
+        <div class="depth">DEPTH&nbsp; 01</div>
+      </div>
+    </header>
+
+    <div class="frame">
+      <canvas id="mine" width="960" height="540" tabindex="0" role="img"
+        aria-label="Single-screen underground cobalt mine. Move and jump between platforms, collect three glowing cobalt deposits, reach the checkpoint, and press E beside the mining rig to activate it and complete Level 1.">
+        Your browser does not support HTML canvas.
+      </canvas>
+      <section id="level1-success" class="mission-success" role="status" aria-live="polite" hidden>
+        <p class="success-eyebrow">LEVEL 1 COMPLETE</p>
+        <h2>Cobalt mission accomplished!</h2>
+        <p>All cobalt collected and the mining rig is online. Level 2 is now unlocked.</p>
+        <a id="level2-continue" class="next-level-link" href="index.html">Continue to Level 2</a>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <span id="hint">Collect 3 cobalt deposits, then activate the mining rig with E.</span>
+      <span class="keys" aria-label="Controls: left and right or A and D to move; Space or Up to jump; E to interact">
+        <kbd>←</kbd><kbd>→</kbd><span>or</span><kbd>A</kbd><kbd>D</kbd><span>move</span>
+        <span class="key-separator">·</span><kbd>Space</kbd><span>jump</span>
+        <span class="key-separator">·</span><kbd>E</kbd><span>interact</span>
+      </span>
+    </footer>
+  </main>
+  <script src="level1.js"></script>
+</body>
+</html>

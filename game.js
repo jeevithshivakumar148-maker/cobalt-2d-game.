@@ -4,6 +4,12 @@
   const hint = document.querySelector("#hint");
   const status = document.querySelector("#lab-status");
   const statusText = document.querySelector("#lab-status-text");
+  const level3Unlock = document.querySelector("#level3-unlock");
+  const level3UnlockText = document.querySelector("#level3-unlock-text");
+  const calibrationSuccess = document.querySelector("#calibration-success");
+  const dismissCalibration = document.querySelector("#dismiss-calibration");
+  const level3UnlockKey = "belowground.level3Unlocked";
+  let level3Unlocked = localStorage.getItem(level3UnlockKey) === "true";
   const width = 960;
   const height = 540;
   const keys = new Set();
@@ -16,6 +22,7 @@
       gaugeIndex: 0,
       gaugeLabel: "BARO A",
       range: [.62, .8],
+      calibrationRange: [.84, .92],
       phase: 0,
       active: false,
       pressure: .24,
@@ -30,6 +37,7 @@
       gaugeIndex: 2,
       gaugeLabel: "BARO C",
       range: [.36, .54],
+      calibrationRange: [.82, .9],
       phase: Math.PI,
       active: false,
       pressure: .24,
@@ -43,6 +51,13 @@
     { x: 500, title: "BARO B", offset: .06, tint: "#76e8d2" },
     { x: 710, title: "BARO C", offset: -.01, tint: "#9fc5ff" }
   ];
+  const calibration = {
+    x: 395,
+    active: false,
+    calibrated: false,
+    startedAt: 0,
+    readyAnnounced: false
+  };
   let elapsed = 0;
   let previousTime = 0;
 
@@ -58,6 +73,17 @@
     return reading >= station.range[0] && reading <= station.range[1];
   }
 
+  function isCalibrationPressureReady(station) {
+    const reading = getStationGaugeValue(station);
+    return station.stage === "stable"
+      && reading >= station.calibrationRange[0]
+      && reading <= station.calibrationRange[1];
+  }
+
+  function areCalibrationConditionsReady() {
+    return stations.every(isCalibrationPressureReady);
+  }
+
   function getActivationStage(station) {
     if (!station.active) return "standby";
     const time = elapsed - station.activationStartedAt;
@@ -70,17 +96,41 @@
   function syncStatus() {
     const stableCount = stations.filter((station) => station.stage === "stable").length;
     const activeCount = stations.filter((station) => station.active).length;
-    const statusClass = stableCount === stations.length
+    const statusClass = calibration.calibrated
       ? "online"
-      : activeCount > 0 ? "starting" : "offline";
+      : activeCount > 0 || calibration.active ? "starting" : "offline";
     status.classList.remove("offline", "starting", "online");
     status.classList.add(statusClass);
-    statusText.textContent = stableCount === stations.length
-      ? "BOTH STATIONS STABLE"
-      : activeCount > 0
-        ? `STATIONS ${stableCount}/${stations.length} STABLE`
-        : "0/2 STATIONS ONLINE";
+    statusText.textContent = calibration.calibrated
+      ? "SYSTEM CALIBRATED"
+      : calibration.active
+        ? "CALIBRATING SYSTEM"
+        : activeCount > 0
+          ? `STATIONS ${stableCount}/${stations.length} STABLE`
+          : "0/2 STATIONS ONLINE";
   }
+
+  function syncLevel3Unlock() {
+    level3Unlock.classList.toggle("unlocked", level3Unlocked);
+    level3Unlock.classList.toggle("locked", !level3Unlocked);
+    level3UnlockText.textContent = level3Unlocked ? "LEVEL 03 UNLOCKED" : "LEVEL 03 LOCKED";
+  }
+
+  function announceCalibrationSuccess() {
+    if (!level3Unlocked) {
+      localStorage.setItem(level3UnlockKey, "true");
+      level3Unlocked = true;
+      syncLevel3Unlock();
+    }
+    calibrationSuccess.hidden = false;
+    dismissCalibration.focus({ preventScroll: true });
+  }
+
+  syncLevel3Unlock();
+  dismissCalibration.addEventListener("click", () => {
+    calibrationSuccess.hidden = true;
+    canvas.focus({ preventScroll: true });
+  });
 
   function path(points) {
     ctx.beginPath();
@@ -531,9 +581,12 @@
     const active = station.active;
     const searching = !station.located;
     const rangeReady = !active && isStationInOperatingRange(station);
+    const calibrationReady = isCalibrationPressureReady(station);
     const stageIndex = { standby: -1, valves: 0, tubes: 1, pressure: 2, stable: 3 }[station.stage];
     const readout = active
-      ? { standby: "FLOW HOLD", valves: "VALVES", tubes: "TUBES", pressure: "PRESSURE", stable: "STABLE" }[station.stage]
+      ? station.stage === "stable"
+        ? calibrationReady ? "CAL READY" : "SETTLING"
+        : { standby: "FLOW HOLD", valves: "VALVES", tubes: "TUBES", pressure: "PRESSURE", stable: "STABLE" }[station.stage]
       : rangeReady ? "RANGE READY" : "WAIT RANGE";
 
     ctx.save();
@@ -563,9 +616,11 @@
     ctx.textAlign = "left";
     ctx.fillText(station.code, x - 40, top + 20);
     ctx.textAlign = "right";
-    ctx.fillStyle = station.stage === "stable" ? "#81ffd4" : rangeReady ? "#81ffd4" : active ? "#ffe39b" : "#ff9288";
+    ctx.fillStyle = calibrationReady || rangeReady
+      ? "#81ffd4"
+      : active ? "#ffe39b" : "#ff9288";
     ctx.fillText(
-      station.stage === "stable" ? "STABLE" : rangeReady ? "RANGE" : active ? "ACTIVE" : "STANDBY",
+      calibrationReady ? "CAL READY" : rangeReady ? "RANGE" : active ? "ACTIVE" : "STANDBY",
       x + 40,
       top + 20
     );
@@ -593,7 +648,7 @@
     ctx.fillText(station.title, x - 39, top + 81);
     ctx.fillStyle = "#849bb0";
     ctx.font = "7px ui-sans-serif, system-ui";
-    ctx.fillText(`WATCH ${station.gaugeLabel}`, x - 39, top + 94);
+    ctx.fillText(active ? `CAL ${station.gaugeLabel}` : `WATCH ${station.gaugeLabel}`, x - 39, top + 94);
 
     ctx.fillStyle = "#1a2941";
     ctx.beginPath();
@@ -655,9 +710,90 @@
       ctx.font = "700 8px ui-sans-serif, system-ui";
       ctx.textAlign = "center";
       const prompt = active
-        ? station.stage === "stable" ? "STATION STABLE" : "ACTIVATING..."
+        ? calibration.calibrated
+          ? "SYSTEM COMPLETE"
+          : station.stage === "stable" ? "USE CAL CONSOLE" : "ACTIVATING..."
         : rangeReady ? "E  ACTIVATE STATION" : `WAIT FOR ${station.gaugeLabel} RANGE`;
       ctx.fillText(prompt, x, top - 14);
+    }
+  }
+
+  function drawCalibrationConsole() {
+    const x = calibration.x;
+    const top = 330;
+    const widthPx = 104;
+    const heightPx = 88;
+    const nearby = Math.abs(player.x - x) <= 86;
+    const stable = stations.every((station) => station.stage === "stable");
+    const conditionsReady = areCalibrationConditionsReady();
+    const label = calibration.calibrated
+      ? "SYSTEM VERIFIED"
+      : calibration.active
+        ? "CALIBRATING"
+        : !stable ? "STABILIZE TUBES" : conditionsReady ? "READY TO CALIBRATE" : "WAIT FOR BANDS";
+    const border = calibration.calibrated || conditionsReady
+      ? "#7cffd0"
+      : calibration.active ? "#ffd46e" : "#8da8c3";
+
+    roundedPanel(x - widthPx / 2, top, widthPx, heightPx, 7, "#34425c", border);
+    roundedPanel(x - 43, top + 6, 86, 15, 4, "#17263e", border);
+    ctx.fillStyle = "#e7f2ff";
+    ctx.font = "700 7px ui-sans-serif, system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText("SYSTEM CAL", x, top + 16);
+    ctx.fillStyle = calibration.calibrated ? "#7affd0" : conditionsReady ? "#8affd5" : "#ffca76";
+    ctx.font = "700 7px ui-sans-serif, system-ui";
+    ctx.fillText(label, x, top + 32);
+
+    for (let i = 0; i < stations.length; i++) {
+      const station = stations[i];
+      const y = top + 45 + i * 12;
+      const ready = isCalibrationPressureReady(station);
+      const value = getStationGaugeValue(station);
+      const center = (station.calibrationRange[0] + station.calibrationRange[1]) / 2;
+      const spread = (station.calibrationRange[1] - station.calibrationRange[0]) / 2;
+      const fill = ready ? 1 : clamp(1 - Math.abs(value - center) / (spread * 2), 0, 1);
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#c9d9e9";
+      ctx.font = "700 6px ui-sans-serif, system-ui";
+      ctx.fillText(station.gaugeLabel, x - 43, y + 5);
+      ctx.fillStyle = "#18283f";
+      ctx.fillRect(x - 13, y, 44, 5);
+      ctx.fillStyle = ready ? "#72ffd0" : "#65c8e8";
+      ctx.fillRect(x - 13, y, 44 * fill, 5);
+      ctx.fillStyle = ready ? "#8affd5" : "#8399b1";
+      ctx.beginPath();
+      ctx.arc(x + 38, y + 2.5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (calibration.active) {
+      const progress = clamp((elapsed - calibration.startedAt) / 2.8, 0, 1);
+      ctx.fillStyle = "#1a2941";
+      ctx.fillRect(x - 43, top + 75, 86, 5);
+      ctx.fillStyle = "#71ffd1";
+      ctx.fillRect(x - 43, top + 75, 86 * progress, 5);
+    }
+
+    if (nearby) {
+      const prompt = calibration.calibrated
+        ? "SYSTEM CALIBRATED"
+        : calibration.active
+          ? "CALIBRATION IN PROGRESS"
+          : conditionsReady ? "E  CALIBRATE SYSTEM" : !stable ? "ACTIVATE BOTH STATIONS" : "WAIT FOR CAL BANDS";
+      roundedPanel(
+        x - 52,
+        top - 25,
+        104,
+        18,
+        5,
+        "#172843f2",
+        calibration.calibrated || conditionsReady ? "#74ffc6" : "#77e3ed"
+      );
+      ctx.fillStyle = "#e0faff";
+      ctx.font = "700 7px ui-sans-serif, system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(prompt, x, top - 13);
     }
   }
 
@@ -773,12 +909,20 @@
     ctx.textAlign = "right";
     ctx.fillStyle = "#f1d68e";
     ctx.font = "700 10px ui-sans-serif, system-ui";
-    ctx.fillText(`TUBE STATIONS STABLE: ${stableCount}/2`, 934, 32);
+    ctx.fillText(
+      calibration.calibrated
+        ? "SYSTEM CALIBRATED"
+        : calibration.active
+          ? "SYSTEM CALIBRATION IN PROGRESS"
+          : `TUBE STATIONS STABLE: ${stableCount}/2`,
+      934,
+      32
+    );
     ctx.fillStyle = "#b4cbdb";
     ctx.font = "10px ui-sans-serif, system-ui";
     const gaugeStatus = stations.map((station) => {
       const state = station.active
-        ? station.stage.toUpperCase()
+        ? isCalibrationPressureReady(station) ? "CAL READY" : station.stage === "stable" ? "SETTLING" : station.stage.toUpperCase()
         : isStationInOperatingRange(station) ? "READY" : "WAIT";
       return `${station.gaugeLabel} ${state}`;
     }).join(" · ");
@@ -800,11 +944,12 @@
         clamp(reading, 0, 1),
         tubes[i].title,
         tubes[i].tint,
-        station ? station.range : null
+        station ? station.active ? station.calibrationRange : station.range : null
       );
     }
     for (let i = 0; i < tubes.length; i++) drawTube(tubes[i], i);
     stations.forEach(drawPanel);
+    drawCalibrationConsole();
     drawPlayer();
     drawOverlay();
   }
@@ -841,18 +986,37 @@
 
     if (keys.has("interact")) {
       keys.delete("interact");
-      const station = stations.find((item) => Math.abs(player.x - item.x) <= 94);
-      if (!station) {
-        hint.textContent = "Move beside either tube station panel before pressing E.";
-      } else if (station.active) {
-        hint.textContent = station.stage === "stable"
-          ? `${station.title} is stable. Activate the other station.`
-          : `${station.title} activation is already in progress.`;
-      } else if (isStationInOperatingRange(station)) {
-        setStationActive(station);
-        hint.textContent = `${station.gaugeLabel} is in range. ${station.title} activation started.`;
+      if (Math.abs(player.x - calibration.x) <= 86) {
+        if (calibration.calibrated) {
+          hint.textContent = "The complete tube system is already calibrated.";
+        } else if (calibration.active) {
+          hint.textContent = "System calibration is in progress.";
+        } else if (!stations.every((station) => station.stage === "stable")) {
+          hint.textContent = "Activate both tube stations and wait for stable pressure first.";
+        } else if (!areCalibrationConditionsReady()) {
+          hint.textContent = "Wait until both station gauges enter their calibration bands.";
+        } else {
+          calibration.active = true;
+          calibration.startedAt = elapsed;
+          syncStatus();
+          hint.textContent = "Calibration started. Hold steady while both tube readings synchronize.";
+        }
       } else {
-        hint.textContent = `Wait for ${station.gaugeLabel} to enter its green range, then press E at this station.`;
+        const station = stations.find((item) => Math.abs(player.x - item.x) <= 94);
+        if (!station) {
+          hint.textContent = "Move beside a tube station or the central calibrator before pressing E.";
+        } else if (calibration.calibrated) {
+          hint.textContent = "The complete tube system is calibrated.";
+        } else if (station.active) {
+          hint.textContent = station.stage === "stable"
+            ? `${station.title} is stable. Calibrate the system at the central console.`
+            : `${station.title} activation is already in progress.`;
+        } else if (isStationInOperatingRange(station)) {
+          setStationActive(station);
+          hint.textContent = `${station.gaugeLabel} is in range. ${station.title} activation started.`;
+        } else {
+          hint.textContent = `Wait for ${station.gaugeLabel} to enter its green range, then press E at this station.`;
+        }
       }
     }
 
@@ -867,7 +1031,7 @@
           hint.textContent = `${station.title}: pressure is rising.`;
         } else if (stage === "stable") {
           hint.textContent = stations.every((item) => item.stage === "stable")
-            ? "Both tube stations are active. Pressure conditions are stable."
+            ? "Both stations are stable. Check their calibration bands, then use the central console."
             : `${station.title} is stable. Monitor and activate the other station.`;
         }
       }
@@ -877,6 +1041,22 @@
       const targetPressure = station.active ? .88 : .24;
       station.pressure += (targetPressure - station.pressure) * Math.min(1, delta * 1.8);
     }
+
+    if (calibration.active && elapsed - calibration.startedAt >= 2.8) {
+      calibration.active = false;
+      calibration.calibrated = true;
+      syncStatus();
+      hint.textContent = "System calibration complete. All tube readings are synchronized.";
+      announceCalibrationSuccess();
+    } else if (
+      !calibration.readyAnnounced
+      && !calibration.calibrated
+      && areCalibrationConditionsReady()
+    ) {
+      calibration.readyAnnounced = true;
+      hint.textContent = "Both gauges are in their calibration bands. Use the central console to finish.";
+    }
+
     elapsed += delta;
   }
 

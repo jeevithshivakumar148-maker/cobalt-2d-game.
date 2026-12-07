@@ -67,6 +67,29 @@ h1 {
   box-shadow: 0 0 22px #997aff30, inset 0 1px #ffffff18;
 }
 
+.level-unlock {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid #8794ab66;
+  border-radius: 999px;
+  background: linear-gradient(130deg, #30394c, #302f48);
+  color: #b7c1d3;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  white-space: nowrap;
+  transition: background .25s ease, border-color .25s ease, color .25s ease;
+}
+
+.level-unlock.unlocked {
+  border-color: #68e0b788;
+  background: linear-gradient(130deg, #1d5b55, #254a58);
+  color: #b7ffe0;
+  box-shadow: 0 0 18px #5be3ba30, inset 0 1px #ffffff18;
+}
+
 .top-badges {
   display: flex;
   align-items: center;
@@ -133,6 +156,74 @@ h1 {
   border-radius: 15px;
   background: #11191c;
   box-shadow: 0 28px 80px #05090b99, 0 0 35px #9067ea35, 0 2px 0 #ffffff12 inset;
+}
+
+.calibration-success[hidden] {
+  display: none;
+}
+
+.calibration-success:not([hidden]) {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: min(86%, 410px);
+  padding: 26px 28px;
+  transform: translate(-50%, -50%);
+  border: 1px solid #77f2c5;
+  border-radius: 15px;
+  background: linear-gradient(145deg, #163d49f5, #242845f5 72%, #362946f5);
+  color: #eaf8f5;
+  text-align: center;
+  box-shadow: 0 18px 55px #05090bcc, 0 0 38px #59e7c24a, inset 0 1px #ffffff24;
+  animation: success-enter .35s ease-out both;
+}
+
+.success-eyebrow {
+  margin: 0 0 8px;
+  color: #83ffd2;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .18em;
+}
+
+.calibration-success h2 {
+  margin: 0;
+  color: #fff7dd;
+  font-size: clamp(24px, 4vw, 32px);
+  letter-spacing: -.04em;
+}
+
+.calibration-success > p:not(.success-eyebrow) {
+  margin: 10px 0 18px;
+  color: #d3e2e8;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.calibration-success button {
+  padding: 9px 22px;
+  border: 1px solid #8affd5;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #267c70, #31688a);
+  color: #f4fff9;
+  font: 800 11px ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 0 18px #5be3ba35;
+}
+
+.calibration-success button:hover,
+.calibration-success button:focus-visible {
+  background: linear-gradient(135deg, #319c87, #4381a8);
+  outline: 2px solid #c7ffe9;
+  outline-offset: 3px;
+}
+
+@keyframes success-enter {
+  from { opacity: 0; transform: translate(-50%, -46%) scale(.96); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 
 canvas {
