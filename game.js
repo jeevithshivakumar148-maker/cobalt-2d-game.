@@ -17,12 +17,40 @@
     { x: 500, title: "BARO B", offset: .06, tint: "#76e8d2" },
     { x: 710, title: "BARO C", offset: -.01, tint: "#9fc5ff" }
   ];
-  const system = { active: false, pressure: .24, status: "offline", settlesAt: 0 };
+  const system = {
+    active: false,
+    pressure: .24,
+    stage: "standby",
+    activationStartedAt: 0
+  };
   let elapsed = 0;
   let previousTime = 0;
   let tubePanelLocated = false;
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  function getActivationStage() {
+    if (!system.active) return "standby";
+    const time = elapsed - system.activationStartedAt;
+    if (time < .55) return "valves";
+    if (time < 1.25) return "tubes";
+    if (time < 2.15) return "pressure";
+    return "stable";
+  }
+
+  function syncStatus(stage) {
+    const statusClass = stage === "standby" ? "offline" : stage === "stable" ? "online" : "starting";
+    const labels = {
+      standby: "SYSTEM STANDBY",
+      valves: "OPENING VALVES",
+      tubes: "TUBES FILLING",
+      pressure: "BUILDING PRESSURE",
+      stable: "FLOW STABLE"
+    };
+    status.classList.remove("offline", "starting", "online");
+    status.classList.add(statusClass);
+    statusText.textContent = labels[stage];
+  }
 
   function path(points) {
     ctx.beginPath();
@@ -309,8 +337,14 @@
     const right = tube.x + 34;
     const top = 240;
     const bottom = 414;
+    const tubeProgress = system.active
+      ? clamp((elapsed - system.activationStartedAt - index * .38) / .82, 0, 1)
+      : 1;
+    const tubePressure = system.active
+      ? .24 + (system.pressure - .24) * tubeProgress
+      : system.pressure;
     const fillFraction = clamp(
-      .22 + system.pressure * .55 + tube.offset + Math.sin(elapsed * 2.2 + index) * .018,
+      .22 + tubePressure * .55 + tube.offset + Math.sin(elapsed * 2.2 + index) * .018,
       .14,
       .84
     );
@@ -370,6 +404,17 @@
     }
     ctx.restore();
 
+    const indicatorPulse = .62 + Math.sin(elapsed * 8 + index) * .3;
+    ctx.save();
+    ctx.globalAlpha = system.active ? indicatorPulse : .35;
+    ctx.shadowColor = tube.tint;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = tube.tint;
+    ctx.beginPath();
+    ctx.arc(tube.x, fluidTop - 6, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
     ctx.strokeStyle = "#d9f6ffb0";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -424,6 +469,10 @@
     const active = system.active;
     const highlighted = panel.primary;
     const searching = highlighted && !tubePanelLocated;
+    const stageIndex = { standby: -1, valves: 0, tubes: 1, pressure: 2, stable: 3 }[system.stage];
+    const readout = panel.primary
+      ? { standby: "FLOW HOLD", valves: "VALVES", tubes: "TUBES", pressure: "PRESSURE", stable: "STABLE" }[system.stage]
+      : active ? "LINKED" : "AUX HOLD";
 
     if (panel.primary) {
       ctx.save();
@@ -454,16 +503,16 @@
     ctx.textAlign = "left";
     ctx.fillText(panel.code, x - 40, top + 20);
     ctx.textAlign = "right";
-    ctx.fillStyle = active ? "#81ffd4" : "#ff9288";
-    ctx.fillText(active ? "ACTIVE" : "STANDBY", x + 40, top + 20);
+    ctx.fillStyle = system.stage === "stable" ? "#81ffd4" : active ? "#ffe39b" : "#ff9288";
+    ctx.fillText(system.stage === "stable" ? "STABLE" : active ? "ACTIVE" : "STANDBY", x + 40, top + 20);
 
     roundedPanel(x - 39, top + 34, 48, 32, 4, "#0e1e35", "#477b9a");
     ctx.fillStyle = active ? "#65e8f4" : "#76a6bb";
     ctx.font = "700 7px ui-sans-serif, system-ui";
     ctx.textAlign = "center";
-    ctx.fillText(active ? "FLOW OPEN" : "FLOW HOLD", x - 15, top + 48);
+    ctx.fillText(readout, x - 15, top + 48);
     ctx.fillStyle = active ? "#7affd0" : "#efa77f";
-    ctx.fillRect(x - 31, top + 54, 31, 4);
+    ctx.fillRect(x - 31, top + 54, 31 * clamp((system.pressure - .1) / .9, .12, 1), 4);
     ctx.fillStyle = "#42546c";
     ctx.fillRect(x + 17, top + 37, 22, 7);
     ctx.fillRect(x + 17, top + 49, 22, 7);
@@ -496,6 +545,18 @@
     ctx.moveTo(x + 25, top + 88);
     ctx.lineTo(x + 29, top + (active ? 81 : 90));
     ctx.stroke();
+
+    for (let light = 0; light < 3; light++) {
+      const lit = active && stageIndex >= light;
+      const pulsing = active && stageIndex === light && stageIndex < 3;
+      ctx.fillStyle = lit ? "#76f4e3" : "#52627a";
+      ctx.shadowColor = "#6fe9ff";
+      ctx.shadowBlur = pulsing ? 10 + Math.sin(elapsed * 12) * 4 : lit ? 4 : 0;
+      ctx.beginPath();
+      ctx.arc(x - 19 + light * 19, top + 107, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
 
     if (searching) {
       const beaconY = top - 49 + Math.sin(elapsed * 3.2) * 4;
@@ -638,7 +699,11 @@
     ctx.fillText(tubePanelLocated ? "TUBE CONTROL LOCATED" : "FIND THE TUBE CONTROL", 934, 32);
     ctx.fillStyle = "#b4cbdb";
     ctx.font = "10px ui-sans-serif, system-ui";
-    ctx.fillText(tubePanelLocated ? "PRESS E BESIDE THE PANEL" : "FOLLOW THE CYAN HIGHLIGHT", 934, 49);
+    ctx.fillText(
+      system.active ? `ACTIVATION: ${system.stage.toUpperCase()}` : tubePanelLocated ? "PRESS E BESIDE THE PANEL" : "FOLLOW THE CYAN HIGHLIGHT",
+      934,
+      49
+    );
   }
 
   function render() {
@@ -662,11 +727,9 @@
 
   function setSystemActive(active) {
     system.active = active;
-    system.status = active ? "starting" : "offline";
-    system.settlesAt = active ? elapsed + 1.25 : 0;
-    status.classList.remove("online", "offline", "starting");
-    status.classList.add(system.status);
-    statusText.textContent = active ? "PRESSURIZING" : "SYSTEM STANDBY";
+    system.activationStartedAt = active ? elapsed : 0;
+    system.stage = active ? "valves" : "standby";
+    syncStatus(system.stage);
   }
 
   function update(delta) {
@@ -701,17 +764,22 @@
       } else {
         setSystemActive(!system.active);
         hint.textContent = system.active
-          ? `${panel.title}: pressure flow engaged.`
+          ? `${panel.title}: activation sequence started.`
           : `${panel.title}: system returned to standby.`;
       }
     }
 
-    if (system.status === "starting" && elapsed >= system.settlesAt) {
-      system.status = "online";
-      status.classList.remove("starting");
-      status.classList.add("online");
-      statusText.textContent = "FLOW STABLE";
-      hint.textContent = "Pressure network stabilized. Use E at a panel to cycle it off.";
+    const stage = getActivationStage();
+    if (stage !== system.stage) {
+      system.stage = stage;
+      syncStatus(stage);
+      if (stage === "tubes") {
+        hint.textContent = "Valves open — barometric columns are filling.";
+      } else if (stage === "pressure") {
+        hint.textContent = "Pressure is rising across the tube network.";
+      } else if (stage === "stable") {
+        hint.textContent = "Tube activation complete. Pressure flow is stable.";
+      }
     }
 
     const targetPressure = system.active ? .88 : .24;
