@@ -11,13 +11,13 @@
   <main class="game">
     <header class="topline">
       <div>
-        <p class="eyebrow">Tube discovery · Level 02</p>
+        <p class="eyebrow">Two tube stations · Level 02</p>
         <h1>Barometric tube operations</h1>
       </div>
       <div class="top-badges">
         <div class="equipment-status offline" id="lab-status" role="status" aria-live="polite">
           <span class="status-led" aria-hidden="true"></span>
-          <span id="lab-status-text">SYSTEM STANDBY</span>
+          <span id="lab-status-text">0/2 STATIONS ONLINE</span>
         </div>
         <div class="depth">DEPTH&nbsp; 02</div>
       </div>
@@ -26,16 +26,16 @@
     <div class="frame">
       <canvas id="mine" width="960" height="540" tabindex="0"
         role="img"
-        aria-label="Single-screen underground industrial lab with three glass pressure tubes, connected pipes, gauges, and control panels. Find the glowing tube control panel. Watch the BARO A gauge and press E nearby when its needle enters the green operating range.">
+        aria-label="Single-screen underground industrial lab with two separate barometric tube stations. Monitor BARO A for station 1 and BARO C for station 2. Activate each nearby panel with E only when its matching gauge needle is in the green operating range.">
         Your browser does not support HTML canvas.
       </canvas>
     </div>
 
     <footer class="footer">
-      <span id="hint">Find TUBE CONTROL. Press E nearby when BARO A enters the green range.</span>
-      <span class="keys" aria-label="Controls: left and right or A and D to move; press E beside the tube control panel when the gauge enters the green range">
+      <span id="hint">Activate both stations: watch each gauge and press E beside its panel in the green range.</span>
+      <span class="keys" aria-label="Controls: left and right or A and D to move; press E beside each tube station when its matching gauge enters its green range">
         <kbd>←</kbd><kbd>→</kbd><span>or</span><kbd>A</kbd><kbd>D</kbd><span>move</span>
-        <span class="key-separator">·</span><kbd>E</kbd><span>operate panel</span>
+        <span class="key-separator">·</span><kbd>E</kbd><span>operate station</span>
       </span>
     </footer>
   </main>
