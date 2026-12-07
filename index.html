@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101619">
+  <title>Belowground — Level 1</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game">
+    <header class="topline">
+      <div>
+        <p class="eyebrow">Field journal · Level 01</p>
+        <h1>The mine entrance</h1>
+      </div>
+      <div class="depth">DEPTH&nbsp; 01</div>
+    </header>
+
+    <div class="frame">
+      <canvas id="mine" width="960" height="540" tabindex="0"
+        role="img"
+        aria-label="A small underground mine chamber. Use the left and right arrow keys or A and D to walk.">
+        Your browser does not support HTML canvas.
+      </canvas>
+    </div>
+
+    <footer class="footer">
+      <span id="hint">A quiet chamber. Take a look around.</span>
+      <span class="keys" aria-label="Controls: left and right arrow keys or A and D">
+        <kbd>←</kbd><kbd>→</kbd><span>or</span><kbd>A</kbd><kbd>D</kbd><span>to move</span>
+      </span>
+    </footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
