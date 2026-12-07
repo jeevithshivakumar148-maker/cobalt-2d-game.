@@ -20,6 +20,7 @@
     { x: 180, y: 200, width: 350 },
     { x: 390, y: 110, width: 390 }
   ];
+  const routePlatforms = [1, 2, 3];
   const ladders = [
     { x: 360, top: 385, bottom: 475 },
     { x: 395, top: 290, bottom: 385 },
@@ -48,6 +49,9 @@
     step: 0
   };
   const discoveredElevations = new Set([0]);
+  const completedPlatforms = new Set();
+  let blockedPlatformIndex = -1;
+  let routeProgress = 0;
   let checkpointIndex = -1;
   let surveyComplete = false;
   let elapsed = 0;
@@ -63,8 +67,11 @@
       status.classList.add("online");
       statusText.textContent = "SHAFT SURVEY COMPLETE";
     } else {
-      status.classList.add("offline");
-      statusText.textContent = `ELEVATIONS ${discoveredElevations.size}/${platforms.length}`;
+      status.classList.toggle("online", routeProgress === routePlatforms.length);
+      status.classList.toggle("offline", routeProgress < routePlatforms.length);
+      statusText.textContent = routeProgress === routePlatforms.length
+        ? "PLATFORM ROUTE COMPLETE"
+        : `PLATFORM ROUTE ${routeProgress}/${routePlatforms.length}`;
     }
   }
 
@@ -258,16 +265,25 @@
     for (let i = 0; i < platforms.length; i++) {
       const y = platforms[i].y;
       const discovered = discoveredElevations.has(i);
-      const label = `LEVEL 0${i + 1}`;
+      const routeIndex = routePlatforms.indexOf(i);
+      const routeDone = completedPlatforms.has(i);
+      const routeNext = routeIndex === routeProgress;
+      const label = routeIndex >= 0
+        ? `${routeDone ? "DONE" : routeNext ? "NEXT" : "PLATFORM"} ${routeIndex + 1}`
+        : `LEVEL 0${i + 1}`;
+      const markerX = i === 0 ? width - 93 : 17;
+      const markerColor = routeDone || (routeIndex < 0 && discovered)
+        ? "#72f4d0"
+        : routeNext ? "#ffd47a" : "#71819a";
       ctx.save();
-      ctx.globalAlpha = discovered ? 1 : .68;
-      ctx.shadowColor = discovered ? "#72f4d0" : "#7d91ad";
-      ctx.shadowBlur = discovered ? 12 : 0;
-      roundedPanel(17, y - 28, 76, 19, 5, discovered ? "#183d48" : "#1a2941", discovered ? "#72f4d0" : "#71819a");
-      ctx.fillStyle = discovered ? "#baffec" : "#b2bfd2";
+      ctx.globalAlpha = routeDone || (routeIndex < 0 && discovered) ? 1 : .76;
+      ctx.shadowColor = markerColor;
+      ctx.shadowBlur = routeNext || routeDone ? 12 : 0;
+      roundedPanel(markerX, y - 28, 76, 19, 5, "#1a2941", markerColor);
+      ctx.fillStyle = markerColor === "#72f4d0" ? "#baffec" : markerColor === "#ffd47a" ? "#fff0bc" : "#b2bfd2";
       ctx.font = "700 8px ui-sans-serif, system-ui";
       ctx.textAlign = "center";
-      ctx.fillText(discovered ? `✓ ${label}` : label, 55, y - 15);
+      ctx.fillText(label, markerX + 38, y - 15);
       ctx.restore();
     }
   }
@@ -329,14 +345,14 @@
     ctx.textAlign = "left";
     ctx.fillStyle = "#a9c1d9";
     ctx.font = "700 8px ui-sans-serif, system-ui";
-    ctx.fillText("ELEVATIONS DISCOVERED", 31, 37);
+    ctx.fillText("PLATFORMS IN SEQUENCE", 31, 37);
     ctx.fillStyle = "#f3f5ff";
     ctx.font = "800 19px ui-sans-serif, system-ui";
-    ctx.fillText(`${discoveredElevations.size} / ${platforms.length}`, 31, 61);
-    for (let i = 0; i < platforms.length; i++) {
-      ctx.fillStyle = discoveredElevations.has(i) ? "#70f3ff" : "#42526e";
-      ctx.shadowColor = discoveredElevations.has(i) ? "#6feeff" : "transparent";
-      ctx.shadowBlur = discoveredElevations.has(i) ? 10 : 0;
+    ctx.fillText(`${routeProgress} / ${routePlatforms.length}`, 31, 61);
+    for (let i = 0; i < routePlatforms.length; i++) {
+      ctx.fillStyle = completedPlatforms.has(routePlatforms[i]) ? "#70f3ff" : "#42526e";
+      ctx.shadowColor = completedPlatforms.has(routePlatforms[i]) ? "#6feeff" : "transparent";
+      ctx.shadowBlur = completedPlatforms.has(routePlatforms[i]) ? 10 : 0;
       ctx.beginPath();
       ctx.arc(121 + i * 19, 47, 4.5, 0, Math.PI * 2);
       ctx.fill();
@@ -346,13 +362,13 @@
     ctx.textAlign = "right";
     ctx.fillStyle = "#f4d18c";
     ctx.font = "700 10px ui-sans-serif, system-ui";
-    ctx.fillText(discoveredElevations.size === platforms.length ? "SHAFT LEVELS MAPPED" : "SHAFT DISCOVERY", 940, 31);
+    ctx.fillText(routeProgress === routePlatforms.length ? "PLATFORM ROUTE COMPLETE" : "FOLLOW THE PLATFORM MARKERS", 940, 31);
     ctx.fillStyle = "#c0d0e0";
     ctx.font = "10px ui-sans-serif, system-ui";
     ctx.fillText(
-      discoveredElevations.size === platforms.length
-        ? "ALL ELEVATIONS DISCOVERED · KEEP EXPLORING"
-        : `LEVELS ${discoveredElevations.size}/${platforms.length} · CLIMB TO THE NEXT PLATFORM`,
+      routeProgress === routePlatforms.length
+        ? `ELEVATIONS ${discoveredElevations.size}/${platforms.length} DISCOVERED`
+        : `STEP ${routeProgress + 1}/3 · REACH PLATFORM ${routeProgress + 1}`,
       940,
       48
     );
@@ -395,7 +411,7 @@
     if (keys.has("jump")) {
       keys.delete("jump");
       if (player.grounded || player.climbing) {
-        player.velocityY = -430;
+        player.velocityY = -500;
         player.grounded = false;
         player.climbing = false;
       }
@@ -406,7 +422,7 @@
       && player.y + player.height >= item.top - 10
       && player.y <= item.bottom
     );
-    const climbing = ladder && (up || down || player.climbing);
+    const climbing = ladder && (up || down);
     if (climbing) {
       player.climbing = true;
       player.velocityY = 0;
@@ -442,13 +458,31 @@
       const platformIndex = platforms.findIndex((platform) =>
         Math.abs(player.y + player.height - platform.y) < 1
       );
-      if (platformIndex >= 0 && !discoveredElevations.has(platformIndex)) {
-        discoveredElevations.add(platformIndex);
-        syncStatus();
-        hint.textContent = `Elevation ${discoveredElevations.size} of ${platforms.length} discovered. Keep exploring the shaft.`;
-        if (discoveredElevations.size === platforms.length) {
-          hint.textContent = "All five shaft elevations discovered! Keep exploring the platforms and ladders.";
+      if (platformIndex >= 0) {
+        if (!discoveredElevations.has(platformIndex)) {
+          discoveredElevations.add(platformIndex);
         }
+        const nextPlatform = routePlatforms[routeProgress];
+        if (platformIndex === nextPlatform) {
+          completedPlatforms.add(platformIndex);
+          routeProgress++;
+          blockedPlatformIndex = -1;
+          syncStatus();
+          hint.textContent = routeProgress === routePlatforms.length
+            ? "All three platforms reached in sequence! Keep exploring the shaft."
+            : `Platform ${routeProgress} reached. Continue to Platform ${routeProgress + 1}.`;
+        } else if (
+          routeProgress < routePlatforms.length
+          && routePlatforms.includes(platformIndex)
+          && platformIndex !== routePlatforms[routeProgress - 1]
+        ) {
+          if (blockedPlatformIndex !== platformIndex) {
+            hint.textContent = `Follow the route in order. Reach Platform ${routeProgress + 1} first.`;
+            blockedPlatformIndex = platformIndex;
+          }
+        }
+      } else {
+        blockedPlatformIndex = -1;
       }
     }
 
