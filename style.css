@@ -79,8 +79,14 @@ h1 {
   font-size: 9px;
   font-weight: 800;
   letter-spacing: .1em;
+  text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
   transition: background .25s ease, border-color .25s ease, color .25s ease;
+}
+
+.level-unlock.locked {
+  cursor: not-allowed;
 }
 
 .level-unlock.unlocked {
@@ -158,11 +164,13 @@ h1 {
   box-shadow: 0 28px 80px #05090b99, 0 0 35px #9067ea35, 0 2px 0 #ffffff12 inset;
 }
 
-.calibration-success[hidden] {
+.calibration-success[hidden],
+.mission-success[hidden] {
   display: none;
 }
 
-.calibration-success:not([hidden]) {
+.calibration-success:not([hidden]),
+.mission-success:not([hidden]) {
   position: absolute;
   z-index: 2;
   top: 50%;
@@ -187,14 +195,16 @@ h1 {
   letter-spacing: .18em;
 }
 
-.calibration-success h2 {
+.calibration-success h2,
+.mission-success h2 {
   margin: 0;
   color: #fff7dd;
   font-size: clamp(24px, 4vw, 32px);
   letter-spacing: -.04em;
 }
 
-.calibration-success > p:not(.success-eyebrow) {
+.calibration-success > p:not(.success-eyebrow),
+.mission-success > p:not(.success-eyebrow) {
   margin: 10px 0 18px;
   color: #d3e2e8;
   font-size: 13px;
@@ -216,6 +226,29 @@ h1 {
 
 .calibration-success button:hover,
 .calibration-success button:focus-visible {
+  background: linear-gradient(135deg, #319c87, #4381a8);
+  outline: 2px solid #c7ffe9;
+  outline-offset: 3px;
+}
+
+.next-level-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 22px;
+  border: 1px solid #8affd5;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #267c70, #31688a);
+  color: #f4fff9;
+  font: 800 11px ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: .12em;
+  text-decoration: none;
+  text-transform: uppercase;
+  box-shadow: 0 0 18px #5be3ba35;
+}
+
+.next-level-link:hover,
+.next-level-link:focus-visible {
   background: linear-gradient(135deg, #319c87, #4381a8);
   outline: 2px solid #c7ffe9;
   outline-offset: 3px;

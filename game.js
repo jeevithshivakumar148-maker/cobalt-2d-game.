@@ -1,4 +1,9 @@
 (() => {
+  if (localStorage.getItem("belowground.level2Unlocked") !== "true") {
+    window.location.replace("level1.html");
+    return;
+  }
+
   const canvas = document.querySelector("#mine");
   const ctx = canvas.getContext("2d");
   const hint = document.querySelector("#hint");
