@@ -29,6 +29,16 @@
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+  function getGaugeAValue() {
+    if (system.active) return system.pressure;
+    return .5 + .42 * Math.sin(elapsed * 1.15);
+  }
+
+  function isGaugeInOperatingRange() {
+    const reading = getGaugeAValue();
+    return reading >= .62 && reading <= .8;
+  }
+
   function getActivationStage() {
     if (!system.active) return "standby";
     const time = elapsed - system.activationStartedAt;
@@ -263,7 +273,7 @@
     ctx.restore();
   }
 
-  function drawGauge(x, y, value, label, tint) {
+  function drawGauge(x, y, value, label, tint, highlightRange = false) {
     const radius = 37;
     ctx.save();
     ctx.translate(x, y);
@@ -294,6 +304,18 @@
     ctx.beginPath();
     ctx.arc(0, 0, 27, start + (end - start) * .64, end);
     ctx.stroke();
+
+    if (highlightRange) {
+      ctx.save();
+      ctx.shadowColor = "#62ffc2";
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = "#6dffc7";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(0, 0, 27, start + (end - start) * .62, start + (end - start) * .8);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     for (let i = 0; i <= 10; i++) {
       const angle = start + (end - start) * i / 10;
@@ -471,7 +493,9 @@
     const searching = highlighted && !tubePanelLocated;
     const stageIndex = { standby: -1, valves: 0, tubes: 1, pressure: 2, stable: 3 }[system.stage];
     const readout = panel.primary
-      ? { standby: "FLOW HOLD", valves: "VALVES", tubes: "TUBES", pressure: "PRESSURE", stable: "STABLE" }[system.stage]
+      ? system.active
+        ? { standby: "FLOW HOLD", valves: "VALVES", tubes: "TUBES", pressure: "PRESSURE", stable: "STABLE" }[system.stage]
+        : isGaugeInOperatingRange() ? "RANGE READY" : "WAIT RANGE"
       : active ? "LINKED" : "AUX HOLD";
 
     if (panel.primary) {
@@ -503,16 +527,22 @@
     ctx.textAlign = "left";
     ctx.fillText(panel.code, x - 40, top + 20);
     ctx.textAlign = "right";
-    ctx.fillStyle = system.stage === "stable" ? "#81ffd4" : active ? "#ffe39b" : "#ff9288";
-    ctx.fillText(system.stage === "stable" ? "STABLE" : active ? "ACTIVE" : "STANDBY", x + 40, top + 20);
+    const rangeReady = panel.primary && !active && isGaugeInOperatingRange();
+    ctx.fillStyle = system.stage === "stable" ? "#81ffd4" : rangeReady ? "#81ffd4" : active ? "#ffe39b" : "#ff9288";
+    ctx.fillText(
+      system.stage === "stable" ? "STABLE" : rangeReady ? "RANGE" : active ? "ACTIVE" : "STANDBY",
+      x + 40,
+      top + 20
+    );
 
     roundedPanel(x - 39, top + 34, 48, 32, 4, "#0e1e35", "#477b9a");
     ctx.fillStyle = active ? "#65e8f4" : "#76a6bb";
     ctx.font = "700 7px ui-sans-serif, system-ui";
     ctx.textAlign = "center";
     ctx.fillText(readout, x - 15, top + 48);
-    ctx.fillStyle = active ? "#7affd0" : "#efa77f";
-    ctx.fillRect(x - 31, top + 54, 31 * clamp((system.pressure - .1) / .9, .12, 1), 4);
+    const panelReading = active ? system.pressure : getGaugeAValue();
+    ctx.fillStyle = active ? "#7affd0" : rangeReady ? "#78ffc8" : "#efa77f";
+    ctx.fillRect(x - 31, top + 54, 31 * clamp((panelReading - .1) / .9, .12, 1), 4);
     ctx.fillStyle = "#42546c";
     ctx.fillRect(x + 17, top + 37, 22, 7);
     ctx.fillRect(x + 17, top + 49, 22, 7);
@@ -577,11 +607,23 @@
       ctx.fillText("TUBE CONTROL", x, top - 61);
     } else if (panel.primary && nearby) {
       ctx.fillStyle = "#14243aeF";
-      roundedPanel(x - 48, top - 27, 96, 19, 5, "#172843f2", "#77e3ed");
+      roundedPanel(
+        x - 48,
+        top - 27,
+        96,
+        19,
+        5,
+        "#172843f2",
+        isGaugeInOperatingRange() ? "#74ffc6" : "#77e3ed"
+      );
       ctx.fillStyle = "#d9fbff";
-      ctx.font = "700 9px ui-sans-serif, system-ui";
+      ctx.font = "700 8px ui-sans-serif, system-ui";
       ctx.textAlign = "center";
-      ctx.fillText("E  OPERATE TUBES", x, top - 14);
+      ctx.fillText(
+        isGaugeInOperatingRange() ? "E  ACTIVATE TUBES" : "WAIT FOR GREEN RANGE",
+        x,
+        top - 14
+      );
     }
   }
 
@@ -696,11 +738,19 @@
     ctx.textAlign = "right";
     ctx.fillStyle = "#f1d68e";
     ctx.font = "700 10px ui-sans-serif, system-ui";
-    ctx.fillText(tubePanelLocated ? "TUBE CONTROL LOCATED" : "FIND THE TUBE CONTROL", 934, 32);
+    ctx.fillText(
+      system.active ? "TUBE CONTROL ACTIVE" : tubePanelLocated ? "TUBE CONTROL LOCATED" : "FIND THE TUBE CONTROL",
+      934,
+      32
+    );
     ctx.fillStyle = "#b4cbdb";
     ctx.font = "10px ui-sans-serif, system-ui";
     ctx.fillText(
-      system.active ? `ACTIVATION: ${system.stage.toUpperCase()}` : tubePanelLocated ? "PRESS E BESIDE THE PANEL" : "FOLLOW THE CYAN HIGHLIGHT",
+      system.active
+        ? `ACTIVATION: ${system.stage.toUpperCase()}`
+        : tubePanelLocated
+          ? isGaugeInOperatingRange() ? "GREEN RANGE · PRESS E" : "WAIT FOR BARO A GREEN RANGE"
+          : "FIND THE PANEL · WATCH BARO A",
       934,
       49
     );
@@ -710,13 +760,20 @@
     ctx.clearRect(0, 0, width, height);
     drawRoom();
     drawPipework();
-    const readings = [
-      system.pressure * .84 + .08,
-      system.pressure,
-      system.pressure * .91 + .04
-    ];
+    const idleReading = getGaugeAValue();
+    const readings = system.active
+      ? [
+        clamp(system.pressure, 0, 1),
+        clamp(system.pressure - .055, 0, 1),
+        clamp(system.pressure + .035, 0, 1)
+      ]
+      : [
+        idleReading,
+        .26 + Math.sin(elapsed * .8 + 1) * .035,
+        .31 + Math.sin(elapsed * .7 + 2) * .04
+      ];
     for (let i = 0; i < tubes.length; i++) {
-      drawGauge(tubes[i].x, 150, readings[i], tubes[i].title, tubes[i].tint);
+      drawGauge(tubes[i].x, 150, readings[i], tubes[i].title, tubes[i].tint, i === 0);
     }
     for (let i = 0; i < tubes.length; i++) drawTube(tubes[i], i);
     drawPanel(panels[0]);
@@ -726,8 +783,10 @@
   }
 
   function setSystemActive(active) {
+    const startPressure = getGaugeAValue();
     system.active = active;
-    system.activationStartedAt = active ? elapsed : 0;
+    system.activationStartedAt = elapsed;
+    if (active) system.pressure = startPressure;
     system.stage = active ? "valves" : "standby";
     syncStatus(system.stage);
   }
@@ -762,10 +821,14 @@
           ? "Move beside the TUBE CONTROL panel to operate the pressure network."
           : "Find the glowing TUBE CONTROL panel first.";
       } else {
-        setSystemActive(!system.active);
-        hint.textContent = system.active
-          ? `${panel.title}: activation sequence started.`
-          : `${panel.title}: system returned to standby.`;
+        if (system.active) {
+          hint.textContent = "The tube system is already active.";
+        } else if (isGaugeInOperatingRange()) {
+          setSystemActive(true);
+          hint.textContent = "Operating range confirmed. Tube activation sequence started.";
+        } else {
+          hint.textContent = "Wait for the BARO A needle to enter the green range, then press E.";
+        }
       }
     }
 
