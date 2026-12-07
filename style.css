@@ -67,6 +67,64 @@ h1 {
   box-shadow: 0 0 22px #997aff30, inset 0 1px #ffffff18;
 }
 
+.top-badges {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.cobalt-counter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border: 1px solid #5ec9ff88;
+  border-radius: 999px;
+  background: linear-gradient(130deg, #193e68, #282955);
+  color: #d7f4ff;
+  box-shadow: 0 0 20px #45baff30, inset 0 1px #ffffff1a;
+  white-space: nowrap;
+}
+
+.ore-gem {
+  color: #69d7ff;
+  font-size: 15px;
+  line-height: 1;
+  text-shadow: 0 0 10px #42c8ff;
+}
+
+.counter-label {
+  color: #9dcce4;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .13em;
+}
+
+.cobalt-counter strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #fff0ae;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.counter-divider {
+  color: #86bde1;
+  font-size: 11px;
+}
+
+.cobalt-counter.complete {
+  border-color: #69e0b788;
+  background: linear-gradient(130deg, #1d5b55, #254a58);
+  box-shadow: 0 0 22px #5be3ba42, inset 0 1px #ffffff24;
+}
+
+.cobalt-counter.complete .ore-gem {
+  color: #8dffd4;
+  text-shadow: 0 0 11px #5affcb;
+}
+
 .frame {
   position: relative;
   overflow: hidden;
@@ -146,6 +204,12 @@ kbd {
 
   .topline {
     align-items: flex-start;
+  }
+
+  .top-badges {
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .keys {

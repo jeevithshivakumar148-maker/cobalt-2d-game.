@@ -12,7 +12,17 @@
     { left: 634, right: 758, top: 338, accent: "#ff829c" },
     { left: 792, right: 960, top: 338, accent: "#7ce6c2", checkpoint: true }
   ];
+  const cobaltDeposits = [
+    { x: 232, platform: platforms[0], collected: false },
+    { x: 366, platform: platforms[1], collected: false },
+    { x: 527, platform: platforms[2], collected: false },
+    { x: 735, platform: platforms[3], collected: false }
+  ];
+  const cobaltCount = document.querySelector("#cobalt-count");
+  const cobaltCounter = document.querySelector("#cobalt-counter");
+  const requiredCobalt = cobaltDeposits.length;
   const checkpoint = { active: false, x: 828, y: 338 };
+  let collectedCobalt = 0;
   const player = {
     x: 190,
     y: 388,
@@ -356,24 +366,65 @@
   }
 
   function drawOre() {
-    const pulse = .68 + Math.sin(elapsed * 2.2) * .1;
-    for (const [x, y, color] of [[83, 311, "#64d9c0"], [111, 328, "#f2bd61"], [900, 347, "#9a88e8"]]) {
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 12;
+    for (const deposit of cobaltDeposits) {
+      if (deposit.collected) continue;
+      const { x, platform } = deposit;
+      const y = platform.top - 14;
+      const pulse = .78 + Math.sin(elapsed * 3 + x) * .14;
+      const glow = ctx.createRadialGradient(x, y - 3, 2, x, y - 3, 35);
+      glow.addColorStop(0, "#57caff88");
+      glow.addColorStop(1, "#218dff00");
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 38, y - 40, 76, 80);
+
+      ctx.save();
       ctx.globalAlpha = pulse;
-      polygon([[x - 11, y + 8], [x - 8, y - 8], [x, y - 17], [x + 8, y - 9], [x + 12, y + 8], [x + 2, y + 14]], color, "#fff0c988");
-      ctx.fillStyle = "#f4d18c";
-      ctx.globalAlpha = pulse * .75;
+      ctx.shadowColor = "#39bfff";
+      ctx.shadowBlur = 15;
+      polygon(
+        [[x - 12, y + 13], [x - 10, y - 5], [x - 3, y - 18], [x + 5, y - 12], [x + 12, y + 13]],
+        "#2688e8",
+        "#a9eaff"
+      );
+      polygon(
+        [[x - 17, y + 13], [x - 16, y + 3], [x - 11, y - 7], [x - 7, y + 13]],
+        "#45c8ff",
+        "#d4f7ff"
+      );
+      polygon(
+        [[x + 6, y + 13], [x + 9, y - 4], [x + 15, y + 2], [x + 18, y + 13]],
+        "#55b7f4",
+        "#d4f7ff"
+      );
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#efffff";
       ctx.beginPath();
-      ctx.moveTo(x - 1, y - 11);
-      ctx.lineTo(x + 3, y - 3);
-      ctx.lineTo(x - 1, y + 4);
+      ctx.moveTo(x - 2, y - 12);
+      ctx.lineTo(x + 2, y - 5);
+      ctx.lineTo(x, y + 4);
       ctx.lineTo(x - 4, y - 4);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
     }
-    ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
+  }
+
+  function collectCobalt() {
+    if (!player.grounded) return;
+    for (const deposit of cobaltDeposits) {
+      if (deposit.collected || player.platform !== deposit.platform
+        || Math.abs(player.x - deposit.x) > 27) continue;
+
+      deposit.collected = true;
+      collectedCobalt += 1;
+      cobaltCount.textContent = String(collectedCobalt);
+      const complete = collectedCobalt === requiredCobalt;
+      cobaltCounter.classList.toggle("complete", complete);
+      hint.textContent = complete
+        ? "Cobalt quota complete! All 4 deposits collected."
+        : `Cobalt collected — ${collectedCobalt}/${requiredCobalt}. Keep exploring.`;
+    }
   }
 
   function drawPlayer() {
@@ -570,6 +621,7 @@
     drawGround();
     drawCart();
     for (const platform of platforms) drawPlatform(platform);
+    drawOre();
     drawPlayer();
     drawOverlay();
   }
@@ -649,6 +701,7 @@
       player.grounded = true;
     }
 
+    collectCobalt();
     elapsed += delta;
   }
 
