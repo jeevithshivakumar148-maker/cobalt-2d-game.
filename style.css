@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  background: #101619;
+  background: #11191b;
   color: #e8e4d8;
 }
 
@@ -17,7 +17,11 @@ body {
   display: grid;
   place-items: center;
   padding: 28px;
-  background: radial-gradient(ellipse at 50% 46%, #263338 0%, #171f22 48%, #101619 100%);
+  background:
+    radial-gradient(ellipse at 12% 18%, #263b78 0%, transparent 34%),
+    radial-gradient(ellipse at 84% 78%, #713c66 0%, transparent 38%),
+    radial-gradient(ellipse at 72% 8%, #22695f 0%, transparent 32%),
+    radial-gradient(ellipse at 50% 46%, #263338 0%, #171c2a 48%, #10151c 100%);
 }
 
 .game {
@@ -34,7 +38,7 @@ body {
 
 .eyebrow {
   margin: 0 0 6px;
-  color: #d3a66a;
+  color: #72dfbd;
   font-size: 11px;
   font-weight: 750;
   letter-spacing: .2em;
@@ -43,30 +47,33 @@ body {
 
 h1 {
   margin: 0;
-  color: #f0ede4;
+  color: #f7f1df;
   font-size: clamp(22px, 4vw, 32px);
   font-weight: 650;
   letter-spacing: -.045em;
+  text-shadow: 0 0 24px #9b85ff55;
 }
 
 .depth {
   padding: 8px 11px;
-  border: 1px solid #39464a;
+  border: 1px solid #8a83de99;
   border-radius: 999px;
-  color: #aeb8b6;
+  background: linear-gradient(135deg, #263d61, #472e53);
+  color: #e4e0ff;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: .12em;
   white-space: nowrap;
+  box-shadow: 0 0 22px #997aff30, inset 0 1px #ffffff18;
 }
 
 .frame {
   position: relative;
   overflow: hidden;
-  border: 1px solid #465255;
+  border: 1px solid #706d9f;
   border-radius: 15px;
   background: #11191c;
-  box-shadow: 0 28px 80px #05090b99, 0 2px 0 #ffffff0a inset;
+  box-shadow: 0 28px 80px #05090b99, 0 0 35px #9067ea35, 0 2px 0 #ffffff12 inset;
 }
 
 canvas {
@@ -78,7 +85,7 @@ canvas {
 }
 
 canvas:focus-visible {
-  box-shadow: inset 0 0 0 2px #e0b777;
+  box-shadow: inset 0 0 0 2px #a9a0ff;
 }
 
 .footer {
@@ -86,29 +93,44 @@ canvas:focus-visible {
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  padding: 13px 3px 0;
-  color: #93a09f;
+  margin-top: 12px;
+  padding: 12px 15px;
+  border: 1px solid #57547b;
+  border-radius: 11px;
+  background: linear-gradient(110deg, #202c49, #28243b 68%, #402d42);
+  color: #d4d0e7;
   font-size: 12px;
+  box-shadow: 0 8px 24px #060b0c50, inset 0 1px #ffffff0a;
 }
 
 .keys {
   display: flex;
   align-items: center;
-  gap: 7px;
-  color: #d5d6cd;
+  gap: 6px;
+  color: #ece9fa;
   white-space: nowrap;
+}
+
+.key-separator {
+  margin: 0 2px;
+  color: #aaa1ec;
 }
 
 kbd {
   min-width: 25px;
   padding: 5px 7px;
-  border: 1px solid #485558;
-  border-bottom-width: 2px;
+  border: 1px solid #817abd;
+  border-bottom: 2px solid #685fa0;
   border-radius: 5px;
-  background: #202a2d;
-  color: #eee9dc;
+  background: linear-gradient(180deg, #41456f, #302d50);
+  color: #f6e8b8;
   font: 700 11px ui-sans-serif, system-ui, sans-serif;
   text-align: center;
+  box-shadow: 0 2px 8px #080e0e55;
+}
+
+.space-key {
+  min-width: 46px;
 }
 
 @media (max-width: 560px) {
@@ -124,5 +146,9 @@ kbd {
 
   .topline {
     align-items: flex-start;
+  }
+
+  .keys {
+    flex-wrap: wrap;
   }
 }
