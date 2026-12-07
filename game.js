@@ -21,6 +21,14 @@
   const cobaltCount = document.querySelector("#cobalt-count");
   const cobaltCounter = document.querySelector("#cobalt-counter");
   const requiredCobalt = cobaltDeposits.length;
+  const machineStatus = document.querySelector("#machine-status");
+  const machineStatusText = document.querySelector("#machine-status-text");
+  const machine = {
+    x: 66,
+    platform: platforms[0],
+    state: "offline",
+    activationStartedAt: 0
+  };
   const checkpoint = { active: false, x: 828, y: 338 };
   let collectedCobalt = 0;
   const player = {
@@ -51,6 +59,14 @@
       ctx.lineWidth = lineWidth;
       ctx.stroke();
     }
+  }
+
+  function setMachineStatus(status) {
+    machineStatus.classList.remove("offline", "starting", "online");
+    machineStatus.classList.add(status);
+    machineStatusText.textContent = status === "online"
+      ? "RIG ONLINE"
+      : status === "starting" ? "STARTING" : "RIG OFFLINE";
   }
 
   function drawWalls() {
@@ -365,6 +381,139 @@
     ctx.strokeRect(696, 277, 16, 24);
   }
 
+  function drawMachine() {
+    const progress = machine.state === "offline"
+      ? 0
+      : Math.min(1, (elapsed - machine.activationStartedAt) / 1.3);
+    const starting = machine.state === "starting";
+    const online = machine.state === "online";
+    const nearby = player.grounded && player.platform === machine.platform
+      && Math.abs(player.x - machine.x) <= 96;
+    const shake = starting && progress < 1
+      ? Math.sin(elapsed * 42) * (1 - progress) * 1.5
+      : 0;
+
+    ctx.save();
+    ctx.translate(machine.x + shake, machine.platform.top);
+    ctx.fillStyle = "#151a35aa";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 49, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#263451";
+    ctx.beginPath();
+    ctx.moveTo(-39, -7);
+    ctx.lineTo(-36, -19);
+    ctx.quadraticCurveTo(-34, -24, -27, -24);
+    ctx.lineTo(32, -24);
+    ctx.quadraticCurveTo(40, -23, 41, -16);
+    ctx.lineTo(40, -7);
+    ctx.closePath();
+    ctx.fill();
+    for (const wheelX of [-27, -10, 8, 26]) {
+      ctx.fillStyle = "#19233e";
+      ctx.beginPath();
+      ctx.arc(wheelX, -14, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#78cde5";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(wheelX, -14, 3.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const housing = ctx.createLinearGradient(-30, -58, 24, -22);
+    housing.addColorStop(0, "#47d4c3");
+    housing.addColorStop(.52, "#3d82c1");
+    housing.addColorStop(1, "#7355a6");
+    ctx.fillStyle = housing;
+    ctx.strokeStyle = "#b5f7ea";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-31, -23);
+    ctx.lineTo(-28, -48);
+    ctx.quadraticCurveTo(-27, -54, -20, -55);
+    ctx.lineTo(13, -55);
+    ctx.quadraticCurveTo(22, -53, 24, -45);
+    ctx.lineTo(24, -23);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffd166";
+    ctx.fillRect(-24, -51, 14, 4);
+    ctx.fillStyle = "#2d3b68";
+    ctx.fillRect(-24, -42, 16, 12);
+    ctx.fillStyle = online ? "#83ffd0" : starting ? "#ffd166" : "#ff817f";
+    ctx.shadowColor = ctx.fillStyle;
+    ctx.shadowBlur = online || starting && progress > .25 ? 13 : 4;
+    ctx.beginPath();
+    ctx.arc(-16, -36, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#e9f8ff";
+    ctx.fillRect(-7, -39, 13, 2);
+    ctx.fillStyle = "#9dc7e7";
+    ctx.fillRect(-7, -34, 9, 2);
+
+    ctx.fillStyle = "#57416f";
+    ctx.fillRect(-6, -63, 10, 9);
+    ctx.fillStyle = "#ffb45c";
+    ctx.fillRect(-9, -66, 16, 4);
+    ctx.strokeStyle = "#f3ca79";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(15, -39);
+    ctx.lineTo(42 + progress * 5, -39);
+    ctx.stroke();
+    ctx.fillStyle = online ? "#76e5ff" : "#b5c8dc";
+    ctx.beginPath();
+    ctx.moveTo(42 + progress * 5, -46);
+    ctx.lineTo(53 + progress * 5, -39);
+    ctx.lineTo(42 + progress * 5, -32);
+    ctx.closePath();
+    ctx.fill();
+
+    if (online || starting && progress > .25) {
+      ctx.save();
+      ctx.translate(50 + progress * 5, -39);
+      ctx.rotate(elapsed * 19);
+      ctx.strokeStyle = "#81edff";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(7, 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+
+    const label = online ? "RIG ONLINE" : starting ? "POWERING UP" : "RIG OFFLINE";
+    ctx.fillStyle = "#11182be8";
+    ctx.fillRect(machine.x - 39, machine.platform.top - 79, 78, 16);
+    ctx.strokeStyle = online ? "#71f0c1" : starting ? "#ffd166" : "#ff938c";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(machine.x - 39, machine.platform.top - 79, 78, 16);
+    ctx.fillStyle = online ? "#aaffd8" : starting ? "#ffe39b" : "#ffc0ac";
+    ctx.font = "700 8px ui-sans-serif, system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText(label, machine.x, machine.platform.top - 68);
+
+    if (nearby && machine.state === "offline") {
+      ctx.fillStyle = "#21395ff2";
+      ctx.fillRect(machine.x - 47, machine.platform.top - 105, 94, 19);
+      ctx.strokeStyle = "#79dfff";
+      ctx.strokeRect(machine.x - 47, machine.platform.top - 105, 94, 19);
+      ctx.fillStyle = "#d9f6ff";
+      ctx.font = "700 9px ui-sans-serif, system-ui";
+      ctx.fillText("E  POWER UP", machine.x, machine.platform.top - 92);
+    }
+  }
+
   function drawOre() {
     for (const deposit of cobaltDeposits) {
       if (deposit.collected) continue;
@@ -613,7 +762,6 @@
     ctx.clearRect(0, 0, width, height);
     drawWalls();
     drawTunnel();
-    drawOre();
     drawSupport(183, 393, 1.04);
     drawSupport(394, 393, .94);
     drawSupport(766, 393, .83);
@@ -621,6 +769,7 @@
     drawGround();
     drawCart();
     for (const platform of platforms) drawPlatform(platform);
+    drawMachine();
     drawOre();
     drawPlayer();
     drawOverlay();
@@ -645,6 +794,28 @@
         hasMoved = true;
         hint.textContent = "Jump between the ledges and follow the flag.";
       }
+    }
+
+    if (keys.has("interact")) {
+      keys.delete("interact");
+      const inRange = player.grounded && player.platform === machine.platform
+        && Math.abs(player.x - machine.x) <= 96;
+      if (machine.state === "offline" && inRange) {
+        machine.state = "starting";
+        machine.activationStartedAt = elapsed;
+        setMachineStatus("starting");
+        hint.textContent = "Mining rig starting up...";
+      } else if (machine.state === "offline") {
+        hint.textContent = "Move closer to the rig, then press E to power it.";
+      } else if (machine.state === "online") {
+        hint.textContent = "Mining rig is online and ready.";
+      }
+    }
+
+    if (machine.state === "starting" && elapsed - machine.activationStartedAt >= 1.3) {
+      machine.state = "online";
+      setMachineStatus("online");
+      hint.textContent = "Mining rig activated!";
     }
 
     if (keys.has("jump") && player.grounded) {
@@ -723,6 +894,10 @@
     }
     if ([" ", "ArrowUp", "w", "W"].includes(event.key) && !event.repeat) {
       keys.add("jump");
+      canvas.focus({ preventScroll: true });
+    }
+    if (event.key.toLowerCase() === "e" && !event.repeat) {
+      keys.add("interact");
       canvas.focus({ preventScroll: true });
     }
   });

@@ -20,6 +20,10 @@
           <span class="counter-label">COBALT</span>
           <strong><span id="cobalt-count">0</span><span class="counter-divider">/</span><span>4</span></strong>
         </div>
+        <div class="equipment-status offline" id="machine-status" role="status" aria-live="polite">
+          <span class="status-led" aria-hidden="true"></span>
+          <span id="machine-status-text">RIG OFFLINE</span>
+        </div>
         <div class="depth">DEPTH&nbsp; 01</div>
       </div>
     </header>
@@ -27,16 +31,17 @@
     <div class="frame">
       <canvas id="mine" width="960" height="540" tabindex="0"
         role="img"
-        aria-label="Underground mine platform challenge. Use left and right or A and D to move, and Space, Up, or W to jump. Reach the checkpoint flag.">
+        aria-label="Underground mine platform challenge. Use left and right or A and D to move, Space, Up, or W to jump, and E near the mining rig to interact.">
         Your browser does not support HTML canvas.
       </canvas>
     </div>
 
     <footer class="footer">
-      <span id="hint">Gather all 4 cobalt deposits along the ledges.</span>
-      <span class="keys" aria-label="Controls: left and right or A and D to move; Space, Up, or W to jump">
+      <span id="hint">Gather cobalt, then power up the rig with E.</span>
+      <span class="keys" aria-label="Controls: left and right or A and D to move; Space, Up, or W to jump; E to interact">
         <kbd>←</kbd><kbd>→</kbd><span>or</span><kbd>A</kbd><kbd>D</kbd><span>move</span>
         <span class="key-separator">·</span><kbd class="space-key">SPACE</kbd><span>or</span><kbd>↑</kbd><span>/</span><kbd>W</kbd><span>jump</span>
+        <span class="key-separator">·</span><kbd>E</kbd><span>interact</span>
       </span>
     </footer>
   </main>
