@@ -187,6 +187,73 @@ h1 {
   box-shadow: 0 28px 80px #05090b99, 0 0 35px #9067ea35, 0 2px 0 #ffffff12 inset;
 }
 
+.mission-complete[hidden] {
+  display: none;
+}
+
+.mission-complete {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: min(390px, calc(100% - 32px));
+  padding: 25px 24px 23px;
+  border: 1px solid #8cebd9;
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 50% 0%, #40d9c33b, transparent 72%),
+    linear-gradient(145deg, #1d3453f2, #2d2450f5 58%, #492c59f2);
+  box-shadow: 0 20px 70px #080c22aa, 0 0 42px #67e6d54d, inset 0 1px #ffffff30;
+  text-align: center;
+  opacity: 0;
+  transform: translate(-50%, -44%) scale(.94);
+  transition: opacity .35s ease, transform .45s cubic-bezier(.2, .8, .2, 1);
+  pointer-events: none;
+  backdrop-filter: blur(10px);
+}
+
+.mission-complete.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.mission-check {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  margin: 0 auto 12px;
+  border: 1px solid #a3ffdb;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #42dcb2, #4e9bec);
+  color: #102c42;
+  font-size: 25px;
+  font-weight: 900;
+  box-shadow: 0 0 28px #53e9bd73, inset 0 1px #ffffffaa;
+}
+
+.mission-overline {
+  margin: 0 0 6px;
+  color: #8df4dc;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .2em;
+}
+
+.mission-complete h2 {
+  margin: 0;
+  color: #fff3d4;
+  font-size: clamp(22px, 5vw, 30px);
+  letter-spacing: -.04em;
+  text-shadow: 0 0 20px #f4c86c55;
+}
+
+.mission-copy {
+  margin: 9px 0 0;
+  color: #c8dce8;
+  font-size: 12px;
+}
+
 canvas {
   display: block;
   width: 100%;

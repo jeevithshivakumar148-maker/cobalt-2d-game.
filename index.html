@@ -31,13 +31,19 @@
     <div class="frame">
       <canvas id="mine" width="960" height="540" tabindex="0"
         role="img"
-        aria-label="Underground mine platform challenge. Use left and right or A and D to move, Space, Up, or W to jump, and E near the mining rig to interact.">
+        aria-label="First mining assignment. Collect four cobalt deposits and activate the mining rig. Use left and right or A and D to move, Space, Up, or W to jump, and E near the rig to interact.">
         Your browser does not support HTML canvas.
       </canvas>
+      <div class="mission-complete" id="mission-complete" role="status" aria-live="polite" aria-atomic="true" hidden>
+        <span class="mission-check" aria-hidden="true">✓</span>
+        <p class="mission-overline">FIRST MINING ASSIGNMENT</p>
+        <h2>Mission complete!</h2>
+        <p class="mission-copy">Cobalt secured · Mining rig online</p>
+      </div>
     </div>
 
     <footer class="footer">
-      <span id="hint">Gather cobalt, then power up the rig with E.</span>
+      <span id="hint">Collect all 4 cobalt and activate the rig with E nearby.</span>
       <span class="keys" aria-label="Controls: left and right or A and D to move; Space, Up, or W to jump; E to interact">
         <kbd>←</kbd><kbd>→</kbd><span>or</span><kbd>A</kbd><kbd>D</kbd><span>move</span>
         <span class="key-separator">·</span><kbd class="space-key">SPACE</kbd><span>or</span><kbd>↑</kbd><span>/</span><kbd>W</kbd><span>jump</span>
@@ -48,3 +54,4 @@
   <script src="game.js"></script>
 </body>
 </html>
+

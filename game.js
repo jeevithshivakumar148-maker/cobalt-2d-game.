@@ -2,6 +2,7 @@
   const canvas = document.querySelector("#mine");
   const ctx = canvas.getContext("2d");
   const hint = document.querySelector("#hint");
+  const missionCompletePanel = document.querySelector("#mission-complete");
   const width = 960;
   const height = 540;
   const keys = new Set();
@@ -31,6 +32,7 @@
   };
   const checkpoint = { active: false, x: 828, y: 338 };
   let collectedCobalt = 0;
+  let missionCompleted = false;
   const player = {
     x: 190,
     y: 388,
@@ -574,6 +576,15 @@
         ? "Cobalt quota complete! All 4 deposits collected."
         : `Cobalt collected — ${collectedCobalt}/${requiredCobalt}. Keep exploring.`;
     }
+    checkMissionCompletion();
+  }
+
+  function checkMissionCompletion() {
+    if (missionCompleted || collectedCobalt < requiredCobalt || machine.state !== "online") return;
+    missionCompleted = true;
+    hint.textContent = "First mining assignment complete!";
+    missionCompletePanel.hidden = false;
+    requestAnimationFrame(() => missionCompletePanel.classList.add("show"));
   }
 
   function drawPlayer() {
@@ -776,6 +787,11 @@
   }
 
   function update(delta) {
+    if (missionCompleted) {
+      elapsed += delta;
+      return;
+    }
+
     const direction = (
       keys.has("ArrowRight") || keys.has("d") || keys.has("D") ? 1 : 0
     ) - (
@@ -816,6 +832,7 @@
       machine.state = "online";
       setMachineStatus("online");
       hint.textContent = "Mining rig activated!";
+      checkMissionCompletion();
     }
 
     if (keys.has("jump") && player.grounded) {
