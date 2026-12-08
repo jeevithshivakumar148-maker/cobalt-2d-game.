@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#162b40">
+  <title>Belowground — Level 7: Advanced Shaft Operations</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game">
+    <header class="topline">
+      <div>
+        <p class="eyebrow">Advanced shaft · Level 07</p>
+        <h1>Advanced shaft operations</h1>
+      </div>
+      <div class="top-badges">
+        <div class="equipment-status offline" id="shaft-ops-status" role="status" aria-live="polite">
+          <span class="status-led" aria-hidden="true"></span>
+          <span id="shaft-ops-status-text">BAROMETRIC STATIONS 0/2</span>
+        </div>
+        <a class="level-unlock unlocked" href="level6.html">LEVEL 06 · TREMORS</a>
+        <div class="depth">DEPTH&nbsp; 07</div>
+      </div>
+    </header>
+
+    <div class="frame">
+      <canvas id="advanced-shaft" width="960" height="540" tabindex="0" role="img"
+        aria-label="Advanced underground shaft with several platforms, two barometric tube stations, two hypsometer arrays, magnetic cobalt zones, and an extraction lift. Use arrow keys or A and D to move, Space to jump, and E to operate nearby equipment.">
+        Your browser does not support HTML canvas.
+      </canvas>
+      <section id="shaft-ops-complete" class="mission-success" role="dialog" aria-modal="true"
+        aria-labelledby="shaft-ops-complete-title" hidden>
+        <p class="success-eyebrow">LEVEL 07 COMPLETE</p>
+        <h2 id="shaft-ops-complete-title" tabindex="-1">Advanced shaft stabilized!</h2>
+        <p id="shaft-ops-results">Both barometric stations and hypsometer arrays are online. All magnetic cobalt has been recovered.</p>
+        <a class="next-level-link" href="index.html">Start Another Campaign</a>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <span id="shaft-ops-hint">Phase 1: activate both barometric stations when their pressure readings enter the green range.</span>
+      <span class="keys" aria-label="Controls: left and right arrows or A and D to move; Space to jump; E to operate equipment or extract">
+        <kbd>←</kbd><kbd>→</kbd><span>move</span>
+        <span class="key-separator">·</span><kbd>Space</kbd><span>jump</span>
+        <span class="key-separator">·</span><kbd>E</kbd><span>operate</span>
+      </span>
+    </footer>
+  </main>
+  <script src="level7.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 (() => {
   if (localStorage.getItem("belowground.level3Unlocked") !== "true") {
-    window.location.replace("index.html");
+    window.location.replace("level2.html");
     return;
   }
 

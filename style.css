@@ -164,6 +164,10 @@ h1 {
   box-shadow: 0 28px 80px #05090b99, 0 0 35px #9067ea35, 0 2px 0 #ffffff12 inset;
 }
 
+.campaign-frame {
+  min-height: clamp(360px, 56.25vw, 630px);
+}
+
 .calibration-success[hidden],
 .mission-success[hidden] {
   display: none;

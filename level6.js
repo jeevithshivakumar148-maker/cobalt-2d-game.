@@ -11,6 +11,8 @@
   const statusText = document.querySelector("#tremor-status-text");
   const completion = document.querySelector("#mine-complete");
   const results = document.querySelector("#mine-results");
+  const level7Unlock = document.querySelector("#level7-unlock");
+  const level7Key = "belowground.level7Unlocked";
   const width = 960;
   const height = 540;
   const floorY = 475;
@@ -65,6 +67,7 @@
   let tremorMinedOre = 0;
   let phase5StartCycle = -1;
   let phase5Survived = false;
+  let level7Unlocked = localStorage.getItem(level7Key) === "true";
   let navigationStarted = false;
   let handledTremorCycle = -1;
   let handledStableRouteCycle = -1;
@@ -115,6 +118,13 @@
     phase5SurvivalDue()
     && tremorPhase() >= warningStartsAt
     && !tremorActive();
+  function syncLevel7Unlock() {
+    level7Unlock.classList.toggle("unlocked", level7Unlocked);
+    level7Unlock.classList.toggle("locked", !level7Unlocked);
+    level7Unlock.setAttribute("aria-disabled", String(!level7Unlocked));
+    level7Unlock.tabIndex = level7Unlocked ? 0 : -1;
+    level7Unlock.textContent = level7Unlocked ? "LEVEL 07 UNLOCKED" : "LEVEL 07 LOCKED";
+  }
   const nextSafeZoneIndex = () => safeZoneRoute[safeZoneRouteProgress];
   const secondsUntilTremor = () =>
     Math.ceil(Math.max(0, tremorPeriod - tremorPhase() - tremorDuration));
@@ -837,8 +847,13 @@
   function completeMine() {
     if (completed) return;
     completed = true;
-    results.textContent = `Survival successful! Magnetic cobalt deposits: ${collectedCount()}/${deposits.length} · Tremor-mined: ${tremorMinedOre}/${tremorOreTarget} · Extraction zone: reached safely. The game is fully completed.`;
-    hint.textContent = "Survival test successful! All magnetic cobalt has been extracted. The game is fully completed.";
+    if (!level7Unlocked) {
+      localStorage.setItem(level7Key, "true");
+      level7Unlocked = true;
+      syncLevel7Unlock();
+    }
+    results.textContent = `Survival successful! Magnetic cobalt deposits: ${collectedCount()}/${deposits.length} · Tremor-mined: ${tremorMinedOre}/${tremorOreTarget} · Extraction zone: reached safely. Level 7 is unlocked.`;
+    hint.textContent = "Survival test successful! Level 7: Advanced Shaft Operations is unlocked.";
     completion.hidden = false;
     completion.querySelector("a").focus({ preventScroll: true });
     syncStatus();
@@ -1111,6 +1126,9 @@
     keys.delete(event.key);
   });
   window.addEventListener("blur", () => keys.clear());
+  level7Unlock.addEventListener("click", (event) => {
+    if (!level7Unlocked) event.preventDefault();
+  });
 
   const resizeObserver = new ResizeObserver(() => {
     const rect = canvas.getBoundingClientRect();
@@ -1122,5 +1140,6 @@
   resizeObserver.observe(canvas);
   canvas.focus({ preventScroll: true });
   syncStatus();
+  syncLevel7Unlock();
   requestAnimationFrame(frame);
 })();
