@@ -20,6 +20,8 @@
           <span id="facility-status-text">MAIN ARRAY OFFLINE</span>
         </div>
         <a class="level-unlock unlocked" href="level3.html">LEVEL 03 · SHAFT</a>
+        <a class="level-unlock locked" id="level5-unlock" href="level5.html"
+          aria-disabled="true" tabindex="-1">LEVEL 05 LOCKED</a>
         <div class="depth">DEPTH&nbsp; 04</div>
       </div>
     </header>
@@ -57,8 +59,8 @@
         </p>
       </section>
       <section id="facility-complete" class="mission-success" role="status" aria-live="polite" hidden>
-        <p class="success-eyebrow">ADVANCED CALIBRATION COMPLETE</p>
-        <h2>Full calibration assignment complete!</h2>
+        <p class="success-eyebrow">LEVEL 5 UNLOCKED</p>
+        <h2>Fully calibrated hypsometer system!</h2>
         <ul class="calibration-checklist" aria-label="Calibration assignment results">
           <li>Main array activated</li>
           <li>All stations recorded in sequence</li>
@@ -66,7 +68,7 @@
           <li>Correct elevation difference selected</li>
         </ul>
         <p id="facility-results">Elevation readings will appear here.</p>
-        <a class="next-level-link" href="level3.html">Return to the Shaft</a>
+        <a id="level5-continue" class="next-level-link" href="level5.html">Continue to Level 5</a>
       </section>
     </div>
 

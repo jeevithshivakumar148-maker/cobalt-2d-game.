@@ -18,6 +18,8 @@
   const comparisonStabilityProgress = document.querySelector("#comparison-stability-progress");
   const completion = document.querySelector("#facility-complete");
   const results = document.querySelector("#facility-results");
+  const level5Unlock = document.querySelector("#level5-unlock");
+  const level5UnlockKey = "belowground.level5Unlocked";
   const width = 960;
   const height = 540;
   const keys = new Set();
@@ -61,6 +63,20 @@
   const nextStation = () => stations.find((station) => !station.recorded);
   const formatReading = (value) => `+${String(value).padStart(3, "0")}`;
 
+  function syncLevel5Unlock() {
+    const unlocked = localStorage.getItem(level5UnlockKey) === "true";
+    level5Unlock.classList.toggle("unlocked", unlocked);
+    level5Unlock.classList.toggle("locked", !unlocked);
+    level5Unlock.textContent = unlocked ? "LEVEL 05 UNLOCKED" : "LEVEL 05 LOCKED";
+    if (unlocked) {
+      level5Unlock.removeAttribute("aria-disabled");
+      level5Unlock.removeAttribute("tabindex");
+    } else {
+      level5Unlock.setAttribute("aria-disabled", "true");
+      level5Unlock.setAttribute("tabindex", "-1");
+    }
+  }
+
   function syncStatus() {
     const allStationsRecorded = recordedCount() === stations.length;
     const activating = mainArrayActive && elapsed - activationStartedAt < 2.2;
@@ -70,7 +86,7 @@
       ? "online"
       : mainArrayActive || unstable ? "starting" : "offline";
     const message = comparisonComplete
-      ? "CALIBRATION COMPLETE"
+      ? "LEVEL 5 UNLOCKED"
       : unstable
         ? "READINGS UNSTABLE"
         : comparing
@@ -450,7 +466,7 @@
     }
 
     const phaseLabel = comparisonComplete
-      ? "ADVANCED CALIBRATION COMPLETE"
+      ? "LEVEL 5 UNLOCKED · ARRAY CALIBRATED"
       : !comparison.hidden
         ? readingsStable ? "READINGS STABLE · SELECT DIFFERENCE" : "READINGS UNSTABLE · WAIT"
         : recordedCount() === stations.length
@@ -540,8 +556,10 @@
 
   function completeFacility() {
     const difference = stations[2].elevation - stations[0].elevation;
+    localStorage.setItem(level5UnlockKey, "true");
     comparisonComplete = true;
     comparison.hidden = true;
+    syncLevel5Unlock();
     syncStatus();
     results.textContent = `${stations.map((station) =>
       `${station.name}: ${formatReading(station.elevation)} m`
@@ -734,6 +752,7 @@
     ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
   });
   resizeObserver.observe(canvas);
+  syncLevel5Unlock();
   syncStatus();
   canvas.focus({ preventScroll: true });
   requestAnimationFrame(frame);

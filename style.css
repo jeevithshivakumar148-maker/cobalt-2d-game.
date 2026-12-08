@@ -416,6 +416,13 @@ h1 {
   line-height: 1.5;
 }
 
+.level5-frame {
+  min-height: clamp(360px, 56.25vw, 630px);
+  background:
+    radial-gradient(ellipse at 50% 35%, #24687a88, transparent 48%),
+    linear-gradient(180deg, #1d2f49, #142238);
+}
+
 @keyframes success-enter {
   from { opacity: 0; transform: translate(-50%, -46%) scale(.96); }
   to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
