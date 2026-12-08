@@ -37,6 +37,7 @@
     { x: 560, y: 290, label: "COBALT-ALLOY HYPSOMETER 01", elevation: 185, recorded: false },
     { x: 735, y: 110, label: "COBALT-ALLOY HYPSOMETER 02", elevation: 365, recorded: false }
   ];
+  const comparator = { x: 160, y: 475 };
   const player = {
     x: 55,
     y: 433,
@@ -54,6 +55,8 @@
   let routeProgress = 0;
   let checkpointIndex = -1;
   let surveyComplete = false;
+  let measurementCompared = false;
+  let comparedDifference = 0;
   let elapsed = 0;
   let previousTime = 0;
 
@@ -66,9 +69,12 @@
     if (surveyComplete) {
       status.classList.add("online");
       statusText.textContent = "SHAFT SURVEY COMPLETE";
-    } else if (recordedCount() === checkpoints.length) {
+    } else if (measurementCompared) {
       status.classList.add("online");
-      statusText.textContent = "ELEVATIONS RECORDED";
+      statusText.textContent = "SHAFT MEASUREMENT COMPLETE";
+    } else if (recordedCount() === checkpoints.length) {
+      status.classList.add("starting");
+      statusText.textContent = "READINGS READY TO COMPARE";
     } else {
       status.classList.add("offline");
       statusText.textContent = `ELEVATION READINGS ${recordedCount()}/${checkpoints.length}`;
@@ -283,13 +289,61 @@
       labelX,
       upperArray ? y - 56 : y - 105
     );
-    if (nearby && !checkpoint.recorded) {
+    if (nearby) {
       const promptX = upperArray ? x + 100 : labelX;
       const promptY = upperArray ? y - 41 : y - 82;
       roundedPanel(promptX - 52, promptY, 104, 17, 4, "#172843ed", "#ffd47a");
       ctx.fillStyle = "#fff4d8";
       ctx.font = "700 7px ui-sans-serif, system-ui";
-      ctx.fillText("E  TAKE ELEVATION READING", promptX, promptY + 12);
+      ctx.fillText(
+        checkpoint.recorded ? `E  VIEW +${checkpoint.elevation}` : "E  TAKE ELEVATION READING",
+        promptX,
+        promptY + 12
+      );
+    }
+  }
+
+  function drawShaftComparator() {
+    const x = comparator.x;
+    const y = comparator.y;
+    const nearby = Math.abs(player.x + player.width / 2 - x) <= 72
+      && Math.abs(player.y + player.height - y) <= 45;
+    const ready = recordedCount() === checkpoints.length;
+    const tint = measurementCompared ? "#7cffd0" : ready ? "#67e8ff" : "#ffd47a";
+
+    ctx.save();
+    ctx.shadowColor = tint;
+    ctx.shadowBlur = nearby ? 16 : 8;
+    roundedPanel(x - 40, y - 51, 80, 42, 6, "#273851", tint);
+    ctx.fillStyle = "#101c32";
+    ctx.fillRect(x - 32, y - 43, 64, 18);
+    ctx.fillStyle = measurementCompared ? "#caffef" : ready ? "#b9f6ff" : "#ffd47a";
+    ctx.font = "700 7px ui-sans-serif, system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText(
+      measurementCompared ? `DELTA +${comparedDifference}` : ready ? "READINGS READY" : `WAITING ${recordedCount()}/2`,
+      x,
+      y - 31
+    );
+    ctx.fillStyle = tint;
+    ctx.beginPath();
+    ctx.arc(x, y - 17, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = "#e7f2ff";
+    ctx.font = "700 7px ui-sans-serif, system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText("SHAFT COMPARATOR", x + 94, y - 59);
+
+    if (nearby) {
+      const prompt = measurementCompared
+        ? "MEASUREMENT COMPLETE"
+        : ready ? "E  COMPARE READINGS" : "RECORD BOTH READINGS FIRST";
+      roundedPanel(x + 32, y - 82, 124, 17, 4, "#172843ed", tint);
+      ctx.fillStyle = "#fff4d8";
+      ctx.font = "700 7px ui-sans-serif, system-ui";
+      ctx.fillText(prompt, x + 94, y - 70);
     }
   }
 
@@ -394,13 +448,19 @@
     ctx.textAlign = "right";
     ctx.fillStyle = "#f4d18c";
     ctx.font = "700 10px ui-sans-serif, system-ui";
-    ctx.fillText(recordedCount() === checkpoints.length ? "ALL ELEVATIONS RECORDED" : "MEASUREMENT CHECKPOINTS", 940, 31);
+    ctx.fillText(
+      measurementCompared ? "SHAFT MEASUREMENT COMPLETE" : "MEASUREMENT CHECKPOINTS",
+      940,
+      31
+    );
     ctx.fillStyle = "#c0d0e0";
     ctx.font = "10px ui-sans-serif, system-ui";
     ctx.fillText(
-      recordedCount() === checkpoints.length
-        ? `PLATFORM ROUTE ${routeProgress}/${routePlatforms.length} COMPLETE`
-        : `MARKERS ${recordedCount()}/${checkpoints.length} · REACH A MARKER AND PRESS E`,
+      measurementCompared
+        ? `+${checkpoints[1].elevation} - +${checkpoints[0].elevation} = +${comparedDifference}`
+        : recordedCount() === checkpoints.length
+          ? "BOTH READINGS READY · RETURN TO THE SHAFT COMPARATOR"
+          : `MARKERS ${recordedCount()}/${checkpoints.length} · ACTIVATE BOTH ARRAYS`,
       940,
       48
     );
@@ -413,6 +473,7 @@
     drawLadders();
     for (let i = 0; i < ores.length; i++) drawOre(ores[i], i);
     for (const checkpoint of checkpoints) drawHypsometer(checkpoint);
+    drawShaftComparator();
     drawPlayer();
     drawOverlay();
   }
@@ -546,24 +607,44 @@
 
     if (keys.has("interact")) {
       keys.delete("interact");
-      const checkpoint = checkpoints.find((item) =>
-        !item.recorded
-        && Math.abs(player.x + player.width / 2 - item.x) <= 68
+      const nearbyCheckpoint = checkpoints.find((item) =>
+        Math.abs(player.x + player.width / 2 - item.x) <= 68
         && Math.abs(player.y + player.height - item.y) <= 50
       );
-      if (checkpoint) {
+      const nearbyComparator = Math.abs(player.x + player.width / 2 - comparator.x) <= 72
+        && Math.abs(player.y + player.height - comparator.y) <= 45;
+      if (nearbyCheckpoint && !nearbyCheckpoint.recorded) {
+        const checkpoint = nearbyCheckpoint;
         checkpoint.recorded = true;
         checkpointIndex = checkpoints.indexOf(checkpoint);
         syncStatus();
-        hint.textContent = `Elevation +${checkpoint.elevation} recorded at ${checkpoint.label}.`;
+        hint.textContent = recordedCount() === checkpoints.length
+          ? `Elevation +${checkpoint.elevation} recorded. Both readings ready; return to the shaft comparator and press E.`
+          : `Elevation +${checkpoint.elevation} recorded at ${checkpoint.label}.`;
+      } else if (nearbyCheckpoint?.recorded) {
+        hint.textContent = `${nearbyCheckpoint.label} reading: +${nearbyCheckpoint.elevation}.`;
+      } else if (nearbyComparator && recordedCount() < checkpoints.length) {
+        hint.textContent = "Record both hypsometer readings before comparing the elevations.";
+      } else if (nearbyComparator && !measurementCompared) {
+        comparedDifference = Math.abs(checkpoints[1].elevation - checkpoints[0].elevation);
+        measurementCompared = true;
+        syncStatus();
+        hint.textContent = `Readings compared: +${checkpoints[1].elevation} - +${checkpoints[0].elevation} = +${comparedDifference}. Shaft measurement complete!`;
+      } else if (nearbyComparator) {
+        hint.textContent = `Shaft measurement complete. Elevation difference: +${comparedDifference}.`;
       } else if (recordedCount() === checkpoints.length && collectedCount() === ores.length) {
         hint.textContent = "Shaft survey is complete.";
       } else {
-        hint.textContent = "Move beside a measurement checkpoint and press E to record the shaft reading.";
+        hint.textContent = "Move beside a hypsometer array to record a reading or return to the shaft comparator.";
       }
     }
 
-    if (!surveyComplete && recordedCount() === checkpoints.length && collectedCount() === ores.length) {
+    if (
+      !surveyComplete
+      && measurementCompared
+      && recordedCount() === checkpoints.length
+      && collectedCount() === ores.length
+    ) {
       completeSurvey();
     }
     elapsed += delta;
