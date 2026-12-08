@@ -18,6 +18,9 @@
   const jumpForce = 500;
   const tremorPeriod = 8;
   const tremorDuration = 2.4;
+  const warningLead = 4;
+  const centralSafeZoneIndex = 1;
+  const warningStartsAt = tremorPeriod - tremorDuration - warningLead;
   const keys = new Set();
   const platforms = [
     { x: 0, y: floorY, width: width, unstable: false, phase: 0 },
@@ -52,11 +55,17 @@
   let previousTime = 0;
   let lastSafeZoneIndex = 0;
   let completed = false;
+  let firstTremorSurvived = false;
+  let handledTremorCycle = -1;
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const collectedCount = () => deposits.filter((deposit) => deposit.collected).length;
   const tremorPhase = () => elapsed % tremorPeriod;
   const tremorActive = () => tremorPhase() >= tremorPeriod - tremorDuration;
+  const firstTremorWarning = () =>
+    !firstTremorSurvived && tremorPhase() >= warningStartsAt && !tremorActive();
+  const secondsUntilTremor = () =>
+    Math.ceil(Math.max(0, tremorPeriod - tremorPhase() - tremorDuration));
   const playerCenterX = () => player.x + player.width / 2;
   const playerFeet = () => player.y + player.height;
   const platformY = (platform) => {
@@ -102,11 +111,24 @@
     if (completed) {
       message = "LEVEL 06 COMPLETE";
       statusClass = "online";
+    } else if (tremorActive() && !firstTremorSurvived) {
+      const sheltered = safeZoneAtPlayer() === centralSafeZoneIndex;
+      message = sheltered ? "FIRST TREMOR ACTIVE · SHELTERED" : "FIRST TREMOR MISSED · RETRY";
+      statusClass = sheltered ? "online" : "starting";
+    } else if (firstTremorWarning()) {
+      const sheltered = safeZoneAtPlayer() === centralSafeZoneIndex;
+      message = sheltered
+        ? `WARNING · CENTRAL ZONE SECURED · ${secondsUntilTremor()}s`
+        : `WARNING · REACH CENTRAL ZONE · ${secondsUntilTremor()}s`;
+      statusClass = sheltered ? "online" : "starting";
     } else if (tremorActive()) {
       message = inSafeZone ? "TREMOR ACTIVE · SHELTERED" : "TREMOR ACTIVE · SEEK SHELTER";
       statusClass = inSafeZone ? "online" : "starting";
+    } else if (firstTremorSurvived) {
+      message = `FIRST TREMOR SURVIVED · ORE ${collectedCount()}/${deposits.length}`;
+      statusClass = inSafeZone ? "online" : "starting";
     } else {
-      message = `TREMOR IN ${Math.ceil(tremorPeriod - tremorPhase() - tremorDuration)}s · ORE ${collectedCount()}/${deposits.length}`;
+      message = `FIRST TREMOR IN ${secondsUntilTremor()}s · ORE ${collectedCount()}/${deposits.length}`;
       statusClass = inSafeZone ? "online" : "starting";
     }
     if (!status.classList.contains(statusClass)) {
@@ -223,13 +245,14 @@
       const zone = safeZones[i];
       const center = zone.x + zone.width / 2;
       const active = safeZoneAtPlayer() === i;
+      const warningTarget = firstTremorWarning() && i === centralSafeZoneIndex;
       const pulse = .72 + Math.sin(elapsed * 4 + i) * .16;
       ctx.save();
       ctx.globalAlpha = pulse;
-      ctx.shadowColor = "#6bffde";
+      ctx.shadowColor = warningTarget ? "#ffc56b" : "#6bffde";
       ctx.shadowBlur = active || tremorActive() ? 22 : 12;
-      ctx.fillStyle = active ? "#51f0c933" : "#43d7e322";
-      ctx.strokeStyle = active ? "#aaffdf" : "#71e5e9";
+      ctx.fillStyle = warningTarget ? "#ffcc7044" : active ? "#51f0c933" : "#43d7e322";
+      ctx.strokeStyle = warningTarget ? "#ffd98e" : active ? "#aaffdf" : "#71e5e9";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.roundRect(zone.x + 5, floorY - 13, zone.width - 10, 19, 7);
@@ -241,10 +264,14 @@
       ctx.stroke();
       ctx.restore();
 
-      ctx.fillStyle = active ? "#c8ffe8" : "#a8e8ec";
+      ctx.fillStyle = warningTarget ? "#ffe0a2" : active ? "#c8ffe8" : "#a8e8ec";
       ctx.font = "800 7px ui-sans-serif, system-ui";
       ctx.textAlign = "center";
-      ctx.fillText(zone.name, i === 0 ? zone.x + zone.width + 10 : center, floorY - 19);
+      ctx.fillText(
+        warningTarget ? "TARGET SAFE ZONE" : zone.name,
+        i === 0 ? zone.x + zone.width + 10 : center,
+        floorY - 19
+      );
     }
   }
 
@@ -253,17 +280,28 @@
       const y = platformY(platform);
       const unstable = platform.unstable;
       const activeShake = unstable && tremorActive();
-      const xOffset = activeShake ? Math.sin(elapsed * 42 + platform.phase) * 3 : 0;
+      const warningShake = unstable && firstTremorWarning();
+      const xOffset = activeShake
+        ? Math.sin(elapsed * 42 + platform.phase) * 3
+        : warningShake ? Math.sin(elapsed * 15 + platform.phase) * 1.5 : 0;
       const metal = ctx.createLinearGradient(0, y, 0, y + 32);
       metal.addColorStop(0, unstable ? "#596780" : "#66839a");
       metal.addColorStop(.16, unstable ? "#3b4c66" : "#3e5a71");
       metal.addColorStop(1, "#1a2c43");
       ctx.save();
       ctx.globalAlpha = activeShake ? .55 + Math.sin(elapsed * 35) * .2 : 1;
-      ctx.shadowColor = activeShake ? "#ff8a75" : unstable ? "#b777ff" : "#5ae3f5";
-      ctx.shadowBlur = activeShake ? 18 : 8;
-      roundedPanel(platform.x + xOffset, y + 4, platform.width, 26, 5, metal, activeShake ? "#ff9a84" : unstable ? "#bf8dff" : "#78eaff");
-      ctx.fillStyle = activeShake ? "#ff977e" : unstable ? "#d19dff" : "#8cefff";
+      ctx.shadowColor = activeShake ? "#ff8a75" : warningShake ? "#ffca70" : unstable ? "#b777ff" : "#5ae3f5";
+      ctx.shadowBlur = activeShake || warningShake ? 18 : 8;
+      roundedPanel(
+        platform.x + xOffset,
+        y + 4,
+        platform.width,
+        26,
+        5,
+        metal,
+        activeShake ? "#ff9a84" : warningShake ? "#ffdb87" : unstable ? "#bf8dff" : "#78eaff"
+      );
+      ctx.fillStyle = activeShake ? "#ff977e" : warningShake ? "#ffd17c" : unstable ? "#d19dff" : "#8cefff";
       ctx.fillRect(platform.x + xOffset, y, platform.width, 4);
       ctx.shadowBlur = 0;
       for (let x = platform.x + 18; x < platform.x + platform.width - 12; x += 42) {
@@ -394,27 +432,63 @@
 
     const phase = tremorPhase();
     const active = tremorActive();
+    const warning = firstTremorWarning();
     const tremorTime = active
       ? Math.ceil(tremorDuration - (phase - (tremorPeriod - tremorDuration)))
-      : Math.ceil(tremorPeriod - tremorDuration - phase);
+      : secondsUntilTremor();
     ctx.textAlign = "right";
-    ctx.fillStyle = active ? "#ffb398" : "#c5e8f1";
+    ctx.fillStyle = active || warning ? "#ffbd77" : "#c5e8f1";
     ctx.font = "800 10px ui-sans-serif, system-ui";
-    ctx.fillText(active ? `MAGNETIC TREMOR · ${tremorTime}s` : "MAGNETIC TREMOR CYCLE", 940, 31);
+    ctx.fillText(
+      warning
+        ? `FIRST TREMOR WARNING · ${tremorTime}s`
+        : active
+          ? `MAGNETIC TREMOR · ${tremorTime}s`
+          : firstTremorSurvived ? "FIRST TREMOR SURVIVED" : `FIRST TREMOR IN ${tremorTime}s`,
+      940,
+      31
+    );
     ctx.font = "10px ui-sans-serif, system-ui";
     ctx.fillStyle = "#d2e0eb";
     ctx.fillText(
-      active ? "UNSTABLE LEDGES FLICKER · SHELTER IN A SAFE ZONE" : `NEXT TREMOR IN ${tremorTime}s · SAFE ZONES ARE STABLE`,
+      warning
+        ? "WARNING · REACH THE CENTRAL SAFE ZONE"
+        : active
+          ? "UNSTABLE LEDGES FLICKER · SHELTER IN A SAFE ZONE"
+          : `NEXT TREMOR IN ${tremorTime}s · SAFE ZONES ARE STABLE`,
       940,
       49
     );
+  }
+
+  function drawTremorWarning() {
+    if (!firstTremorWarning()) return;
+    const pulse = .78 + Math.sin(elapsed * 12) * .16;
+    const sheltered = safeZoneAtPlayer() === centralSafeZoneIndex;
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    roundedPanel(300, 15, 360, 58, 8, "#4a2d32ed", "#ffd17c");
+    ctx.fillStyle = "#ffe1a0";
+    ctx.font = "900 10px ui-sans-serif, system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText("FIRST MAGNETIC TREMOR WARNING", 480, 36);
+    ctx.fillStyle = sheltered ? "#baffde" : "#fff3d4";
+    ctx.font = "800 8px ui-sans-serif, system-ui";
+    ctx.fillText(
+      `${sheltered ? "SAFE ZONE SECURED" : "REACH CENTRAL SAFE ZONE"} · ${secondsUntilTremor()}s`,
+      480,
+      56
+    );
+    ctx.restore();
   }
 
   function drawPrompt() {
     const deposit = nearestDeposit();
     const zoneIndex = safeZoneAtPlayer();
     let message = "";
-    if (deposit) {
+    if (firstTremorWarning() && zoneIndex !== centralSafeZoneIndex) {
+      message = "WARNING · REACH CENTRAL SAFE ZONE";
+    } else if (deposit) {
       message = "E  COLLECT MAGNETIC ORE";
     } else if (zoneIndex === safeZones.length - 1 && collectedCount() === deposits.length) {
       message = "E  EXTRACT COBALT";
@@ -427,7 +501,8 @@
 
     const promptWidth = 166;
     const x = clamp(playerCenterX() - promptWidth / 2, 8, width - promptWidth - 8);
-    const y = clamp(player.y - 28, 12, floorY - 28);
+    const promptOffset = message.startsWith("WARNING") ? 68 : 28;
+    const y = clamp(player.y - promptOffset, 12, floorY - 28);
     roundedPanel(x, y, promptWidth, 20, 5, "#15263bed", "#78eaff");
     ctx.fillStyle = "#e9fbff";
     ctx.font = "700 7px ui-sans-serif, system-ui";
@@ -443,6 +518,7 @@
     deposits.forEach(drawMagneticOre);
     drawPlayer();
     drawOverlay();
+    drawTremorWarning();
     drawPrompt();
   }
 
@@ -533,6 +609,27 @@
       interact();
     }
     elapsed += delta;
+    const tremorCycle = Math.floor(elapsed / tremorPeriod);
+    if (
+      tremorActive()
+      && !firstTremorSurvived
+      && tremorCycle !== handledTremorCycle
+    ) {
+      handledTremorCycle = tremorCycle;
+      if (safeZoneAtPlayer() === centralSafeZoneIndex) {
+        firstTremorSurvived = true;
+        hint.textContent = "First tremor survived! The Central Safe Zone protected you.";
+      } else {
+        const entryZone = safeZones[0];
+        player.x = entryZone.spawnX;
+        player.y = floorY - player.height;
+        player.velocityX = 0;
+        player.velocityY = 0;
+        player.grounded = true;
+        lastSafeZoneIndex = 0;
+        hint.textContent = "The tremor caught you outside the Central Safe Zone. Returned to the entry; reach the marked safe zone before the next warning.";
+      }
+    }
     syncStatus();
   }
 
