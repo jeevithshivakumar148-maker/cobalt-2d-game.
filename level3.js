@@ -34,8 +34,8 @@
     { x: 660, y: 81, collected: false }
   ];
   const checkpoints = [
-    { x: 620, y: 290, label: "DEPTH MARK 01", recorded: false },
-    { x: 700, y: 110, label: "DEPTH MARK 02", recorded: false }
+    { x: 620, y: 290, label: "DEPTH MARK 01", elevation: 185, recorded: false },
+    { x: 700, y: 110, label: "DEPTH MARK 02", elevation: 365, recorded: false }
   ];
   const player = {
     x: 55,
@@ -66,12 +66,12 @@
     if (surveyComplete) {
       status.classList.add("online");
       statusText.textContent = "SHAFT SURVEY COMPLETE";
+    } else if (recordedCount() === checkpoints.length) {
+      status.classList.add("online");
+      statusText.textContent = "ELEVATIONS RECORDED";
     } else {
-      status.classList.toggle("online", routeProgress === routePlatforms.length);
-      status.classList.toggle("offline", routeProgress < routePlatforms.length);
-      statusText.textContent = routeProgress === routePlatforms.length
-        ? "PLATFORM ROUTE COMPLETE"
-        : `PLATFORM ROUTE ${routeProgress}/${routePlatforms.length}`;
+      status.classList.add("offline");
+      statusText.textContent = `ELEVATION READINGS ${recordedCount()}/${checkpoints.length}`;
     }
   }
 
@@ -231,6 +231,7 @@
   function drawMeasurementCheckpoint(checkpoint) {
     const x = checkpoint.x;
     const y = checkpoint.y;
+    const labelX = x + 70;
     const nearby = Math.abs(player.x + player.width / 2 - x) <= 68
       && Math.abs(player.y + player.height - y) <= 50;
     const pulse = .65 + Math.sin(elapsed * 4 + x) * .2;
@@ -242,8 +243,15 @@
     roundedPanel(x - 19, y - 41, 38, 31, 5, "#273851", tint);
     ctx.fillStyle = "#101c32";
     ctx.fillRect(x - 13, y - 35, 26, 13);
-    ctx.fillStyle = tint;
-    ctx.fillRect(x - 10, y - 31, 20, 4);
+    if (checkpoint.recorded) {
+      ctx.fillStyle = "#caffef";
+      ctx.font = "700 6px ui-sans-serif, system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(`+${checkpoint.elevation}`, x, y - 26);
+    } else {
+      ctx.fillStyle = tint;
+      ctx.fillRect(x - 10, y - 31, 20, 4);
+    }
     ctx.beginPath();
     ctx.arc(x, y - 16, 3, 0, Math.PI * 2);
     ctx.fill();
@@ -252,12 +260,12 @@
     ctx.fillStyle = "#e7f2ff";
     ctx.font = "700 7px ui-sans-serif, system-ui";
     ctx.textAlign = "center";
-    ctx.fillText(checkpoint.recorded ? "MEASURED" : checkpoint.label, x, y - 49);
+    ctx.fillText(checkpoint.recorded ? `ELEVATION +${checkpoint.elevation}` : checkpoint.label, labelX, y - 49);
     if (nearby && !checkpoint.recorded) {
-      roundedPanel(x - 52, y - 88, 104, 17, 4, "#172843ed", "#ffd47a");
+      roundedPanel(labelX - 52, y - 88, 104, 17, 4, "#172843ed", "#ffd47a");
       ctx.fillStyle = "#fff4d8";
       ctx.font = "700 7px ui-sans-serif, system-ui";
-      ctx.fillText("E  RECORD MEASUREMENT", x, y - 76);
+      ctx.fillText("E  RECORD MEASUREMENT", labelX, y - 76);
     }
   }
 
@@ -345,14 +353,14 @@
     ctx.textAlign = "left";
     ctx.fillStyle = "#a9c1d9";
     ctx.font = "700 8px ui-sans-serif, system-ui";
-    ctx.fillText("PLATFORMS IN SEQUENCE", 31, 37);
+    ctx.fillText("ELEVATION READINGS", 31, 37);
     ctx.fillStyle = "#f3f5ff";
     ctx.font = "800 19px ui-sans-serif, system-ui";
-    ctx.fillText(`${routeProgress} / ${routePlatforms.length}`, 31, 61);
-    for (let i = 0; i < routePlatforms.length; i++) {
-      ctx.fillStyle = completedPlatforms.has(routePlatforms[i]) ? "#70f3ff" : "#42526e";
-      ctx.shadowColor = completedPlatforms.has(routePlatforms[i]) ? "#6feeff" : "transparent";
-      ctx.shadowBlur = completedPlatforms.has(routePlatforms[i]) ? 10 : 0;
+    ctx.fillText(`${recordedCount()} / ${checkpoints.length}`, 31, 61);
+    for (let i = 0; i < checkpoints.length; i++) {
+      ctx.fillStyle = checkpoints[i].recorded ? "#70f3ff" : "#42526e";
+      ctx.shadowColor = checkpoints[i].recorded ? "#6feeff" : "transparent";
+      ctx.shadowBlur = checkpoints[i].recorded ? 10 : 0;
       ctx.beginPath();
       ctx.arc(121 + i * 19, 47, 4.5, 0, Math.PI * 2);
       ctx.fill();
@@ -362,13 +370,13 @@
     ctx.textAlign = "right";
     ctx.fillStyle = "#f4d18c";
     ctx.font = "700 10px ui-sans-serif, system-ui";
-    ctx.fillText(routeProgress === routePlatforms.length ? "PLATFORM ROUTE COMPLETE" : "FOLLOW THE PLATFORM MARKERS", 940, 31);
+    ctx.fillText(recordedCount() === checkpoints.length ? "ALL ELEVATIONS RECORDED" : "MEASUREMENT CHECKPOINTS", 940, 31);
     ctx.fillStyle = "#c0d0e0";
     ctx.font = "10px ui-sans-serif, system-ui";
     ctx.fillText(
-      routeProgress === routePlatforms.length
-        ? `ELEVATIONS ${discoveredElevations.size}/${platforms.length} DISCOVERED`
-        : `STEP ${routeProgress + 1}/3 · REACH PLATFORM ${routeProgress + 1}`,
+      recordedCount() === checkpoints.length
+        ? `PLATFORM ROUTE ${routeProgress}/${routePlatforms.length} COMPLETE`
+        : `MARKERS ${recordedCount()}/${checkpoints.length} · REACH A MARKER AND PRESS E`,
       940,
       48
     );
@@ -522,7 +530,8 @@
       if (checkpoint) {
         checkpoint.recorded = true;
         checkpointIndex = checkpoints.indexOf(checkpoint);
-        hint.textContent = `${checkpoint.label} recorded. Depth reading saved.`;
+        syncStatus();
+        hint.textContent = `Elevation +${checkpoint.elevation} recorded at ${checkpoint.label}.`;
       } else if (recordedCount() === checkpoints.length && collectedCount() === ores.length) {
         hint.textContent = "Shaft survey is complete.";
       } else {
