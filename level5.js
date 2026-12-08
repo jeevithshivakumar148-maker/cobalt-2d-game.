@@ -15,8 +15,10 @@
   const keys = new Set();
   const deposits = [
     { x: 90, collected: false },
+    { x: 350, collected: false },
     { x: 445, collected: false },
     { x: 515, collected: false },
+    { x: 610, collected: false },
     { x: 890, collected: false }
   ];
   const chutes = [
@@ -29,7 +31,8 @@
       accent: "#67e4ff",
       active: false,
       supply: 0,
-      target: 2
+      target: 3,
+      capacity: 3
     },
     {
       name: "OUTPUT B",
@@ -40,7 +43,8 @@
       accent: "#c5a0ff",
       active: false,
       supply: 0,
-      target: 2
+      target: 3,
+      capacity: 3
     }
   ];
   const player = {
@@ -289,7 +293,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = "#a9bfd2";
     ctx.font = "700 7px ui-sans-serif, system-ui";
-    ctx.fillText("SUPPLY / TARGET", x, 303);
+    ctx.fillText("SUPPLY / CAPACITY", x, 303);
     ctx.fillStyle = chute.active ? chute.accent : "#8492a5";
     ctx.font = "800 11px ui-sans-serif, system-ui";
     ctx.fillText(
@@ -305,10 +309,17 @@
     ctx.fillStyle = "#aebfd0";
     ctx.fillRect(x - 37, 376, 74, 31);
     roundedPanel(x - 34, 378, 68, 23, 4, "#18273b", nearby ? "#ffe09a" : "#71849a");
-    ctx.fillStyle = nearby && (!chute.active || player.carrying) ? "#ffe5a0" : "#b9cad8";
+    const canRoute = player.carrying && chute.supply < chute.capacity;
+    ctx.fillStyle = nearby && (!chute.active || canRoute) ? "#ffe5a0" : "#b9cad8";
     ctx.font = "800 7px ui-sans-serif, system-ui";
     ctx.fillText(
-      !chute.active ? "E  ACTIVATE" : player.carrying ? "E  ROUTE ORE" : "PANEL ONLINE",
+      !chute.active
+        ? "E  ACTIVATE"
+        : canRoute
+          ? "E  ROUTE ORE"
+          : player.carrying && chute.supply >= chute.capacity
+            ? "CAPACITY FULL"
+            : "PANEL ONLINE",
       x,
       392
     );
@@ -456,7 +467,7 @@
       ctx.font = "700 7px ui-sans-serif, system-ui";
       ctx.textAlign = "center";
       ctx.fillText(
-        `${chute.name.slice(-1)} · ${chute.active ? "ONLINE" : "OFFLINE"} · ${String(chute.supply).padStart(2, "0")}/${String(chute.target).padStart(2, "0")}`,
+        `${chute.name.slice(-1)} · ${chute.active ? "ONLINE" : "OFFLINE"} · ${String(chute.supply).padStart(2, "0")}/${String(chute.capacity).padStart(2, "0")}`,
         panelX + 51,
         57
       );
@@ -480,7 +491,7 @@
       isSupplyBalanced()
         ? "SUPPLY BALANCED · BOTH TARGETS MET"
         : allChutesActive()
-        ? "SUPPLY TARGETS · A 02/02 · B 02/02"
+        ? "DELIVER 3 TO EACH · CAPACITY 3 EACH"
         : "EXPLORE · ACTIVATE BOTH CONTROL PANELS WITH E",
       940,
       48
@@ -534,14 +545,14 @@
         hint.textContent = "Carry the cobalt ore to either supply panel and press E to route it.";
         return;
       }
-      if (chute.supply >= chute.target) {
-        hint.textContent = `${chute.name} has reached its target. Carry the ore to the other output.`;
+      if (chute.supply >= chute.capacity) {
+        hint.textContent = `${chute.name} is at capacity. Carry the ore to the other output.`;
         return;
       }
       chute.supply++;
       player.carrying = false;
       hint.textContent = isSupplyBalanced()
-        ? "SUPPLY BALANCED! Both output chutes have reached their 2-unit targets."
+        ? "SUPPLY BALANCED! Both output chutes have reached their 3-unit targets."
         : `${chute.name} received ore: ${chute.supply}/${chute.target}. Balance the supply between both outputs.`;
     } else {
       if (isSupplyBalanced()) {
@@ -618,6 +629,8 @@
       drawPrompt(chute.panelX - 67, panelPromptY, "ACTIVATE OTHER PANEL", false);
     } else if (!allChutesActive() && deposit) {
       drawPrompt(deposit.x - 67, player.y - 62, "ACTIVATE BOTH PANELS FIRST", false);
+    } else if (player.carrying && chute && chute.supply >= chute.capacity) {
+      drawPrompt(chute.panelX - 67, panelPromptY, "CAPACITY FULL · OTHER OUTPUT", false);
     } else if (player.carrying && chute) {
       drawPrompt(chute.panelX - 67, panelPromptY, `E  FEED ${chute.name}`, true);
     } else if (player.carrying) {
