@@ -32,19 +32,28 @@
       <section id="facility-comparison" class="mission-success comparison-panel" role="dialog"
         aria-modal="true" aria-labelledby="facility-comparison-title" hidden>
         <p class="success-eyebrow">ELEVATION COMPARISON</p>
-        <h2 id="facility-comparison-title">Select the elevation difference</h2>
-        <p>Compare the lower and upper array readings.</p>
+        <h2 id="facility-comparison-title" tabindex="-1">Select the elevation difference</h2>
+        <p>Wait for both readings to stabilize before selecting their difference.</p>
         <div class="comparison-readings">
           <span>LOWER ARRAY<strong id="comparison-lower-reading">+000 m</strong></span>
           <span>UPPER ARRAY<strong id="comparison-upper-reading">+230 m</strong></span>
         </div>
+        <p id="comparison-stability-status" class="stability-status unstable" role="status"
+          aria-live="polite" tabindex="0">
+          READINGS FLUCTUATING · WAIT
+        </p>
+        <div id="comparison-stability-track" class="stability-track" role="progressbar"
+          aria-label="Reading stabilization" aria-valuemin="0" aria-valuemax="100"
+          aria-valuenow="0" aria-valuetext="Waiting for readings to stabilize">
+          <span id="comparison-stability-progress"></span>
+        </div>
         <div class="comparison-options" role="group" aria-label="Choose the elevation difference">
-          <button class="difference-choice" type="button" data-difference="110">+110 m</button>
-          <button class="difference-choice" type="button" data-difference="230">+230 m</button>
-          <button class="difference-choice" type="button" data-difference="350">+350 m</button>
+          <button class="difference-choice" type="button" data-difference="110" disabled>+110 m</button>
+          <button class="difference-choice" type="button" data-difference="230" disabled>+230 m</button>
+          <button class="difference-choice" type="button" data-difference="350" disabled>+350 m</button>
         </div>
         <p id="facility-comparison-feedback" class="comparison-feedback" role="status" aria-live="polite">
-          Select upper minus lower.
+          Confirming is locked until the readings stabilize.
         </p>
       </section>
       <section id="facility-complete" class="mission-success" role="status" aria-live="polite" hidden>
