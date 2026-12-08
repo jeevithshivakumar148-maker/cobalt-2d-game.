@@ -34,8 +34,8 @@
     { x: 660, y: 81, collected: false }
   ];
   const checkpoints = [
-    { x: 620, y: 290, label: "DEPTH MARK 01", elevation: 185, recorded: false },
-    { x: 700, y: 110, label: "DEPTH MARK 02", elevation: 365, recorded: false }
+    { x: 560, y: 290, label: "COBALT-ALLOY HYPSOMETER 01", elevation: 185, recorded: false },
+    { x: 735, y: 110, label: "COBALT-ALLOY HYPSOMETER 02", elevation: 365, recorded: false }
   ];
   const player = {
     x: 55,
@@ -228,10 +228,11 @@
     ctx.restore();
   }
 
-  function drawMeasurementCheckpoint(checkpoint) {
+  function drawHypsometer(checkpoint) {
     const x = checkpoint.x;
     const y = checkpoint.y;
-    const labelX = x + 70;
+    const upperArray = y < 150;
+    const labelX = upperArray ? x - 210 : x + 70;
     const nearby = Math.abs(player.x + player.width / 2 - x) <= 68
       && Math.abs(player.y + player.height - y) <= 50;
     const pulse = .65 + Math.sin(elapsed * 4 + x) * .2;
@@ -239,18 +240,35 @@
     ctx.save();
     ctx.globalAlpha = checkpoint.recorded ? 1 : pulse;
     ctx.shadowColor = tint;
-    ctx.shadowBlur = 12;
-    roundedPanel(x - 19, y - 41, 38, 31, 5, "#273851", tint);
+    ctx.shadowBlur = nearby ? 18 : 10;
+
+    for (const [rodIndex, offset] of [-18, 0, 18].entries()) {
+      const top = y - (rodIndex === 1 ? 94 : 82);
+      const alloy = ctx.createLinearGradient(x + offset - 4, 0, x + offset + 4, 0);
+      alloy.addColorStop(0, "#385b78");
+      alloy.addColorStop(.45, checkpoint.recorded ? "#7cffd0" : "#66d9f4");
+      alloy.addColorStop(1, "#304a69");
+      ctx.fillStyle = alloy;
+      ctx.fillRect(x + offset - 4, top, 8, y - top - 8);
+      ctx.fillStyle = checkpoint.recorded ? "#caffef" : "#c0efff";
+      ctx.fillRect(x + offset - 6, top - 3, 12, 4);
+      for (let tick = top + 10; tick < y - 14; tick += 12) {
+        ctx.fillStyle = "#d5efff";
+        ctx.fillRect(x + offset + (rodIndex === 2 ? -7 : 4), tick, 3, 1);
+      }
+    }
+
+    roundedPanel(x - 29, y - 44, 58, 34, 5, "#273851", tint);
     ctx.fillStyle = "#101c32";
-    ctx.fillRect(x - 13, y - 35, 26, 13);
+    ctx.fillRect(x - 21, y - 38, 42, 17);
     if (checkpoint.recorded) {
       ctx.fillStyle = "#caffef";
-      ctx.font = "700 6px ui-sans-serif, system-ui";
+      ctx.font = "700 7px ui-sans-serif, system-ui";
       ctx.textAlign = "center";
-      ctx.fillText(`+${checkpoint.elevation}`, x, y - 26);
+      ctx.fillText(`+${checkpoint.elevation}`, x, y - 27);
     } else {
       ctx.fillStyle = tint;
-      ctx.fillRect(x - 10, y - 31, 20, 4);
+      ctx.fillRect(x - 13, y - 31, 26, 4);
     }
     ctx.beginPath();
     ctx.arc(x, y - 16, 3, 0, Math.PI * 2);
@@ -260,12 +278,18 @@
     ctx.fillStyle = "#e7f2ff";
     ctx.font = "700 7px ui-sans-serif, system-ui";
     ctx.textAlign = "center";
-    ctx.fillText(checkpoint.recorded ? `ELEVATION +${checkpoint.elevation}` : checkpoint.label, labelX, y - 49);
+    ctx.fillText(
+      checkpoint.recorded ? `ELEVATION +${checkpoint.elevation}` : checkpoint.label,
+      labelX,
+      upperArray ? y - 56 : y - 105
+    );
     if (nearby && !checkpoint.recorded) {
-      roundedPanel(labelX - 52, y - 88, 104, 17, 4, "#172843ed", "#ffd47a");
+      const promptX = upperArray ? x + 100 : labelX;
+      const promptY = upperArray ? y - 41 : y - 82;
+      roundedPanel(promptX - 52, promptY, 104, 17, 4, "#172843ed", "#ffd47a");
       ctx.fillStyle = "#fff4d8";
       ctx.font = "700 7px ui-sans-serif, system-ui";
-      ctx.fillText("E  RECORD MEASUREMENT", labelX, y - 76);
+      ctx.fillText("E  TAKE ELEVATION READING", promptX, promptY + 12);
     }
   }
 
@@ -388,7 +412,7 @@
     drawElevationMarkers();
     drawLadders();
     for (let i = 0; i < ores.length; i++) drawOre(ores[i], i);
-    for (const checkpoint of checkpoints) drawMeasurementCheckpoint(checkpoint);
+    for (const checkpoint of checkpoints) drawHypsometer(checkpoint);
     drawPlayer();
     drawOverlay();
   }
