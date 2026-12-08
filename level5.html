@@ -4,34 +4,41 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#162b40">
-  <title>Belowground — Level 5 Unlocked</title>
+  <title>Belowground — Level 5: Dual Output Chute Management</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="game">
     <header class="topline">
       <div>
-        <p class="eyebrow">Calibration accepted · Level 05</p>
-        <h1>Level 5 unlocked</h1>
+        <p class="eyebrow">Cobalt processing · Level 05</p>
+        <h1>Dual output chute management</h1>
       </div>
       <div class="top-badges">
-        <div class="equipment-status online" role="status">
+        <div class="equipment-status offline" id="supply-status" role="status" aria-live="polite">
           <span class="status-led" aria-hidden="true"></span>
-          <span>LEVEL 05 AVAILABLE</span>
+          <span id="supply-status-text">A 0 · B 0 · 4 LEFT</span>
         </div>
         <a class="level-unlock unlocked" href="level4.html">LEVEL 04 · FACILITY</a>
         <div class="depth">DEPTH&nbsp; 05</div>
       </div>
     </header>
 
-    <div class="frame level5-frame">
-      <section class="mission-success" role="status" aria-live="polite">
-        <p class="success-eyebrow">NEXT STAGE UNLOCKED</p>
-        <h2>Your calibration is complete</h2>
-        <p>The cobalt-alloy hypsometer system is fully calibrated. Level 5 is now available.</p>
-        <a class="next-level-link" href="level4.html">Return to Level 4</a>
-      </section>
+    <div class="frame">
+      <canvas id="processing" width="960" height="540" tabindex="0" role="img"
+        aria-label="Single-screen cobalt processing chamber with two output chutes, animated conveyor belts, four cobalt ore deposits, and individual supply monitoring panels. Move with A and D or the arrow keys, jump with Space, pick up ore, then press E beside a chute panel to route it.">
+        Your browser does not support HTML canvas.
+      </canvas>
     </div>
+
+    <footer class="footer">
+      <span id="processing-hint">Collect cobalt ore with E, then carry it to either output panel and press E to route the supply.</span>
+      <span class="keys" aria-label="Controls: A and D or left and right to move; Space to jump; E to collect cobalt or route it to a chute">
+        <kbd>←</kbd><kbd>→</kbd><span>move</span>
+        <span class="key-separator">·</span><kbd>Space</kbd><span>jump</span>
+        <span class="key-separator">·</span><kbd>E</kbd><span>collect / route</span>
+      </span>
+    </footer>
   </main>
   <script src="level5.js"></script>
 </body>
