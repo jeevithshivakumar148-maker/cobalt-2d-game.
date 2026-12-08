@@ -70,7 +70,7 @@
       ? "online"
       : mainArrayActive || unstable ? "starting" : "offline";
     const message = comparisonComplete
-      ? "ELEVATION DIFFERENCE VERIFIED"
+      ? "CALIBRATION COMPLETE"
       : unstable
         ? "READINGS UNSTABLE"
         : comparing
@@ -450,7 +450,7 @@
     }
 
     const phaseLabel = comparisonComplete
-      ? "FACILITY MEASUREMENTS COMPLETE"
+      ? "ADVANCED CALIBRATION COMPLETE"
       : !comparison.hidden
         ? readingsStable ? "READINGS STABLE · SELECT DIFFERENCE" : "READINGS UNSTABLE · WAIT"
         : recordedCount() === stations.length
@@ -548,7 +548,7 @@
     ).join(" · ")} · DIFFERENCE: ${formatReading(difference)} m`;
     completion.hidden = false;
     completion.querySelector("a").focus({ preventScroll: true });
-    hint.textContent = `Correct: ${formatReading(stations[2].elevation)} − ${formatReading(stations[0].elevation)} = ${formatReading(difference)} m.`;
+    hint.textContent = `Advanced calibration complete. Verified elevation difference: ${formatReading(difference)} m.`;
   }
 
   comparison.querySelectorAll(".difference-choice").forEach((choice) => {
