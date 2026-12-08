@@ -27,6 +27,7 @@
       beltX: 40,
       beltWidth: 410,
       accent: "#67e4ff",
+      active: false,
       supply: 0
     },
     {
@@ -36,6 +37,7 @@
       beltX: 510,
       beltWidth: 410,
       accent: "#c5a0ff",
+      active: false,
       supply: 0
     }
   ];
@@ -57,6 +59,8 @@
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const availableCount = () => deposits.filter((deposit) => !deposit.collected).length;
   const suppliedCount = () => chutes.reduce((total, chute) => total + chute.supply, 0);
+  const activeChuteCount = () => chutes.filter((chute) => chute.active).length;
+  const allChutesActive = () => activeChuteCount() === chutes.length;
 
   function roundedPanel(x, y, panelWidth, panelHeight, radius, fill, stroke) {
     ctx.beginPath();
@@ -73,14 +77,17 @@
   function syncStatus() {
     const supplied = suppliedCount();
     const complete = supplied === deposits.length;
-    const working = player.carrying || supplied > 0;
-    const statusClass = complete ? "online" : working ? "starting" : "offline";
-    const chuteCounts = `A ${chutes[0].supply} · B ${chutes[1].supply}`;
-    const message = complete
-      ? `ALL ROUTED · ${chuteCounts}`
+    const activeCount = activeChuteCount();
+    const statusClass = activeCount === chutes.length
+      ? "online"
+      : activeCount > 0 || player.carrying || supplied > 0 ? "starting" : "offline";
+    const message = activeCount < chutes.length
+      ? `CHUTE PANELS ${activeCount}/${chutes.length} ACTIVE`
       : player.carrying
-        ? `CARRY 1 · ${chuteCounts}`
-        : `${chuteCounts} · ${deposits.length - supplied} LEFT`;
+        ? `CARRY 1 · A${chutes[0].supply} B${chutes[1].supply}`
+        : complete
+          ? `ALL ORE ROUTED · A${chutes[0].supply} B${chutes[1].supply}`
+          : `CHUTES READY · A${chutes[0].supply} B${chutes[1].supply}`;
 
     if (!status.classList.contains(statusClass)) {
       status.classList.remove("offline", "starting", "online");
@@ -170,7 +177,7 @@
 
   function drawChute(chute, index) {
     const x = chute.centerX;
-    const active = chute.supply > 0;
+    const active = chute.active;
     ctx.save();
     ctx.shadowColor = chute.accent;
     ctx.shadowBlur = active ? 17 : 8;
@@ -234,7 +241,7 @@
       const offset = (elapsed * 78) % 38;
       for (let i = 0; i < 10; i++) {
         const markerX = x + ((i * 43 + offset) % (chute.beltWidth - 28)) + 14;
-        ctx.strokeStyle = chute.supply > 0 ? chute.accent : "#73859b";
+        ctx.strokeStyle = chute.active ? chute.accent : "#58677a";
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.moveTo(markerX - 5, y + 21);
@@ -250,7 +257,7 @@
         ctx.fill();
       }
       ctx.fillStyle = chute.accent;
-      ctx.globalAlpha = chute.supply ? .9 : .42;
+      ctx.globalAlpha = chute.active ? .9 : .25;
       ctx.fillRect(x + 4, y + 3, chute.beltWidth - 8, 2);
       ctx.globalAlpha = 1;
     }
@@ -264,14 +271,22 @@
     ctx.fillStyle = "#667b91";
     ctx.fillRect(x - 25, 355, 7, 62);
     ctx.fillRect(x + 18, 355, 7, 62);
-    roundedPanel(x - 48, 281, 96, 77, 7, "#293850", nearby ? "#ffe09a" : chute.accent);
+    roundedPanel(
+      x - 48,
+      281,
+      96,
+      77,
+      7,
+      "#293850",
+      nearby ? "#ffe09a" : chute.active ? chute.accent : "#68788d"
+    );
     roundedPanel(x - 39, 291, 78, 57, 4, "#111d32", "#647a91");
 
     ctx.textAlign = "center";
     ctx.fillStyle = "#a9bfd2";
     ctx.font = "700 7px ui-sans-serif, system-ui";
     ctx.fillText("SUPPLY MONITOR", x, 303);
-    ctx.fillStyle = chute.accent;
+    ctx.fillStyle = chute.active ? chute.accent : "#8492a5";
     ctx.font = "800 15px ui-sans-serif, system-ui";
     ctx.fillText(String(chute.supply).padStart(2, "0"), x - 14, 328);
     ctx.fillStyle = "#d9e3ed";
@@ -279,23 +294,27 @@
     ctx.fillText("ORE UNITS", x + 17, 328);
     ctx.fillStyle = "#40536a";
     ctx.fillRect(x - 32, 337, 64, 4);
-    ctx.fillStyle = chute.accent;
+    ctx.fillStyle = chute.active ? chute.accent : "#65758a";
     ctx.fillRect(x - 32, 337, 64 * chute.supply / deposits.length, 4);
 
     ctx.fillStyle = "#aebfd0";
     ctx.fillRect(x - 37, 376, 74, 31);
     roundedPanel(x - 34, 378, 68, 23, 4, "#18273b", nearby ? "#ffe09a" : "#71849a");
-    ctx.fillStyle = nearby && player.carrying ? "#ffe5a0" : "#b9cad8";
+    ctx.fillStyle = nearby && (!chute.active || player.carrying) ? "#ffe5a0" : "#b9cad8";
     ctx.font = "800 7px ui-sans-serif, system-ui";
-    ctx.fillText(player.carrying ? "E  ROUTE ORE" : "LOAD PANEL", x, 392);
-    ctx.fillStyle = chute.supply > 0 ? "#83ffd0" : "#f4c778";
+    ctx.fillText(
+      !chute.active ? "E  ACTIVATE" : player.carrying ? "E  ROUTE ORE" : "PANEL ONLINE",
+      x,
+      392
+    );
+    ctx.fillStyle = chute.active ? chute.supply > 0 ? "#83ffd0" : chute.accent : "#ff887d";
     ctx.beginPath();
     ctx.arc(x, 412, 4, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#c0d0e0";
     ctx.font = "700 8px ui-sans-serif, system-ui";
-    ctx.fillText(chute.supply > 0 ? "FLOWING" : "STANDBY", x, 430);
+    ctx.fillText(!chute.active ? "OFFLINE" : chute.supply > 0 ? "FLOWING" : "READY", x, 430);
   }
 
   function drawOreDeposit(deposit) {
@@ -406,17 +425,32 @@
 
   function drawOverlay() {
     const remaining = availableCount();
-    roundedPanel(18, 17, 218, 59, 8, "#111d34dd", "#8ba0bd88");
+    roundedPanel(18, 17, 270, 77, 8, "#111d34dd", "#8ba0bd88");
     ctx.textAlign = "left";
     ctx.fillStyle = "#a9c1d9";
     ctx.font = "700 8px ui-sans-serif, system-ui";
-    ctx.fillText("COBALT ORE STOCK", 31, 37);
-    ctx.fillStyle = "#f3f5ff";
-    ctx.font = "800 16px ui-sans-serif, system-ui";
-    ctx.fillText(`${remaining} AVAILABLE`, 31, 62);
-    ctx.fillStyle = player.carrying ? "#7ce9ff" : "#9cacc0";
-    ctx.font = "700 8px ui-sans-serif, system-ui";
-    ctx.fillText(`CARRIED ${player.carrying ? 1 : 0}/1`, 148, 61);
+    ctx.fillText("OUTPUT CONTROL PANELS", 31, 35);
+    for (let i = 0; i < chutes.length; i++) {
+      const chute = chutes[i];
+      const panelX = 31 + i * 112;
+      roundedPanel(
+        panelX,
+        44,
+        102,
+        20,
+        4,
+        chute.active ? "#1d5b55" : "#202d43",
+        chute.active ? "#71f4c9" : "#68788d"
+      );
+      ctx.fillStyle = chute.active ? "#b7ffe0" : "#a9c1d9";
+      ctx.font = "700 7px ui-sans-serif, system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(`${chute.name} · ${chute.active ? "ONLINE" : "OFFLINE"}`, panelX + 51, 57);
+    }
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#c0d0e0";
+    ctx.font = "700 7px ui-sans-serif, system-ui";
+    ctx.fillText(`${remaining} ORE AVAILABLE · CARRIED ${player.carrying ? 1 : 0}/1`, 31, 82);
 
     ctx.textAlign = "right";
     ctx.fillStyle = "#f4d18c";
@@ -424,7 +458,13 @@
     ctx.fillText("DUAL OUTPUT CHUTE MANAGEMENT", 940, 31);
     ctx.fillStyle = "#c0d0e0";
     ctx.font = "10px ui-sans-serif, system-ui";
-    ctx.fillText("COLLECT COBALT · ROUTE ORE TO EITHER OUTPUT", 940, 48);
+    ctx.fillText(
+      allChutesActive()
+        ? "COLLECT COBALT · ROUTE ORE TO EITHER OUTPUT"
+        : "EXPLORE · ACTIVATE BOTH CONTROL PANELS WITH E",
+      940,
+      48
+    );
   }
 
   function render() {
@@ -454,8 +494,22 @@
   }
 
   function interact() {
+    const chute = nearestChute();
+    if (chute && !chute.active) {
+      chute.active = true;
+      hint.textContent = player.carrying
+        ? `${chute.name} control panel activated. Your ore is still in hand; activate the other panel before routing supply.`
+        : `${chute.name} control panel activated. Find and activate the other output panel.`;
+      syncStatus();
+      return;
+    }
+
+    if (!allChutesActive()) {
+      hint.textContent = "Activate both output chute control panels before collecting or routing ore.";
+      return;
+    }
+
     if (player.carrying) {
-      const chute = nearestChute();
       if (!chute) {
         hint.textContent = "Carry the cobalt ore to either supply panel and press E to route it.";
         return;
@@ -527,15 +581,22 @@
   function drawInteractionPrompt() {
     const deposit = nearestDeposit();
     const chute = nearestChute();
-    if (player.carrying && chute) {
-      drawPrompt(chute.panelX - 67, player.y - 62, `E  FEED ${chute.name}`, true);
+    const panelPromptY = 258;
+    if (chute && !chute.active) {
+      drawPrompt(chute.panelX - 67, panelPromptY, `E  ACTIVATE ${chute.name}`, true);
+    } else if (chute && !allChutesActive()) {
+      drawPrompt(chute.panelX - 67, panelPromptY, "ACTIVATE OTHER PANEL", false);
+    } else if (!allChutesActive() && deposit) {
+      drawPrompt(deposit.x - 67, player.y - 62, "ACTIVATE BOTH PANELS FIRST", false);
+    } else if (player.carrying && chute) {
+      drawPrompt(chute.panelX - 67, panelPromptY, `E  FEED ${chute.name}`, true);
     } else if (player.carrying) {
       const x = clamp(player.x + player.width / 2 - 67, 8, width - 142);
       drawPrompt(x, player.y - 62, "CARRY ORE TO A PANEL", false);
     } else if (deposit) {
       drawPrompt(deposit.x - 67, player.y - 62, "E  COLLECT COBALT", true);
     } else if (chute) {
-      drawPrompt(chute.panelX - 67, player.y - 62, "PANEL · ORE REQUIRED", false);
+      drawPrompt(chute.panelX - 67, panelPromptY, "PANEL · ORE REQUIRED", false);
     }
   }
 
