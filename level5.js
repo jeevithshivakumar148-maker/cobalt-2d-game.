@@ -445,12 +445,20 @@
       ctx.fillStyle = chute.active ? "#b7ffe0" : "#a9c1d9";
       ctx.font = "700 7px ui-sans-serif, system-ui";
       ctx.textAlign = "center";
-      ctx.fillText(`${chute.name} · ${chute.active ? "ONLINE" : "OFFLINE"}`, panelX + 51, 57);
+      ctx.fillText(
+        `${chute.name.slice(-1)} · ${chute.active ? "ONLINE" : "OFFLINE"} · ${String(chute.supply).padStart(2, "0")}`,
+        panelX + 51,
+        57
+      );
     }
     ctx.textAlign = "left";
     ctx.fillStyle = "#c0d0e0";
     ctx.font = "700 7px ui-sans-serif, system-ui";
-    ctx.fillText(`${remaining} ORE AVAILABLE · CARRIED ${player.carrying ? 1 : 0}/1`, 31, 82);
+    ctx.fillText(
+      `ORE ${remaining} AVAILABLE · CARRIED ${player.carrying ? 1 : 0}/1 · ROUTED ${suppliedCount()}/${deposits.length}`,
+      31,
+      82
+    );
 
     ctx.textAlign = "right";
     ctx.fillStyle = "#f4d18c";
