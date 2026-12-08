@@ -25,9 +25,9 @@
   const platforms = [
     { x: 0, y: floorY, width: width, unstable: false, phase: 0 },
     { x: 120, y: 380, width: 220, unstable: true, phase: .4 },
-    { x: 370, y: 290, width: 210, unstable: false, phase: 1.6 },
-    { x: 640, y: 380, width: 210, unstable: true, phase: 2.7 },
-    { x: 390, y: 195, width: 210, unstable: true, phase: 3.8 }
+    { x: 370, y: 380, width: 210, unstable: false, phase: 1.6 },
+    { x: 640, y: 380, width: 210, unstable: false, phase: 2.7 },
+    { x: 390, y: 270, width: 210, unstable: true, phase: 3.8 }
   ];
   const safeZones = [
     { x: 0, width: 132, spawnX: 48, name: "ENTRY SAFE ZONE" },
@@ -56,7 +56,9 @@
   let lastSafeZoneIndex = 0;
   let completed = false;
   let firstTremorSurvived = false;
+  let stableRouteSurvived = false;
   let handledTremorCycle = -1;
+  let handledStableRouteCycle = -1;
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const collectedCount = () => deposits.filter((deposit) => deposit.collected).length;
@@ -64,6 +66,14 @@
   const tremorActive = () => tremorPhase() >= tremorPeriod - tremorDuration;
   const firstTremorWarning = () =>
     !firstTremorSurvived && tremorPhase() >= warningStartsAt && !tremorActive();
+  const stableRouteActive = () =>
+    firstTremorSurvived
+    && !stableRouteSurvived
+    && Math.floor(elapsed / tremorPeriod) > handledTremorCycle;
+  const stableRouteWarning = () =>
+    stableRouteActive()
+    && tremorPhase() >= warningStartsAt
+    && !tremorActive();
   const secondsUntilTremor = () =>
     Math.ceil(Math.max(0, tremorPeriod - tremorPhase() - tremorDuration));
   const playerCenterX = () => player.x + player.width / 2;
@@ -86,6 +96,15 @@
       && player.x < zone.x + zone.width
     );
   };
+  const stableLedgeAtPlayer = () =>
+    player.grounded
+    && platforms.slice(1).some((platform) =>
+      !platform.unstable
+      && platform.y < floorY
+      && player.x + player.width > platform.x
+      && player.x < platform.x + platform.width
+      && Math.abs(playerFeet() - platformY(platform)) <= 3
+    );
   const nearestDeposit = () => deposits.find((deposit) => {
     if (deposit.collected) return false;
     const ore = orePosition(deposit);
@@ -121,6 +140,28 @@
         ? `WARNING · CENTRAL ZONE SECURED · ${secondsUntilTremor()}s`
         : `WARNING · REACH CENTRAL ZONE · ${secondsUntilTremor()}s`;
       statusClass = sheltered ? "online" : "starting";
+    } else if (tremorActive() && stableRouteActive()) {
+      const onStableLedge = stableLedgeAtPlayer();
+      message = onStableLedge ? "STABLE LEDGE HOLDING · TREMOR ACTIVE" : "STABLE ROUTE MISSED · RETRY";
+      statusClass = onStableLedge ? "online" : "starting";
+    } else if (stableRouteWarning()) {
+      const onStableLedge = stableLedgeAtPlayer();
+      message = onStableLedge
+        ? `WARNING · STABLE LEDGE SECURED · ${secondsUntilTremor()}s`
+        : `WARNING · REACH A STABLE LEDGE · ${secondsUntilTremor()}s`;
+      statusClass = onStableLedge ? "online" : "starting";
+    } else if (stableRouteActive()) {
+      message = `PHASE 2 · REACH STABLE LEDGE · ${secondsUntilTremor()}s`;
+      statusClass = "starting";
+    } else if (firstTremorSurvived && !stableRouteSurvived) {
+      message = "FIRST TREMOR SURVIVED · PREPARE FOR PHASE 2";
+      statusClass = "online";
+    } else if (stableRouteSurvived && tremorActive()) {
+      message = "STABLE ROUTE SURVIVED · KEEP MOVING";
+      statusClass = "online";
+    } else if (stableRouteSurvived && firstTremorSurvived) {
+      message = `STABLE ROUTE CLEARED · ORE ${collectedCount()}/${deposits.length}`;
+      statusClass = inSafeZone || stableLedgeAtPlayer() ? "online" : "starting";
     } else if (tremorActive()) {
       message = inSafeZone ? "TREMOR ACTIVE · SHELTERED" : "TREMOR ACTIVE · SEEK SHELTER";
       statusClass = inSafeZone ? "online" : "starting";
@@ -280,7 +321,8 @@
       const y = platformY(platform);
       const unstable = platform.unstable;
       const activeShake = unstable && tremorActive();
-      const warningShake = unstable && firstTremorWarning();
+      const warningShake = unstable && (firstTremorWarning() || stableRouteWarning());
+      const routeWarning = stableRouteWarning();
       const xOffset = activeShake
         ? Math.sin(elapsed * 42 + platform.phase) * 3
         : warningShake ? Math.sin(elapsed * 15 + platform.phase) * 1.5 : 0;
@@ -290,8 +332,8 @@
       metal.addColorStop(1, "#1a2c43");
       ctx.save();
       ctx.globalAlpha = activeShake ? .55 + Math.sin(elapsed * 35) * .2 : 1;
-      ctx.shadowColor = activeShake ? "#ff8a75" : warningShake ? "#ffca70" : unstable ? "#b777ff" : "#5ae3f5";
-      ctx.shadowBlur = activeShake || warningShake ? 18 : 8;
+      ctx.shadowColor = activeShake ? "#ff8a75" : warningShake ? "#ffca70" : routeWarning && !unstable ? "#9affd9" : unstable ? "#b777ff" : "#5ae3f5";
+      ctx.shadowBlur = activeShake || warningShake || (routeWarning && !unstable) ? 18 : 8;
       roundedPanel(
         platform.x + xOffset,
         y + 4,
@@ -299,9 +341,9 @@
         26,
         5,
         metal,
-        activeShake ? "#ff9a84" : warningShake ? "#ffdb87" : unstable ? "#bf8dff" : "#78eaff"
+        activeShake ? "#ff9a84" : warningShake ? "#ffdb87" : routeWarning && !unstable ? "#aaffd9" : unstable ? "#bf8dff" : "#78eaff"
       );
-      ctx.fillStyle = activeShake ? "#ff977e" : warningShake ? "#ffd17c" : unstable ? "#d19dff" : "#8cefff";
+      ctx.fillStyle = activeShake ? "#ff977e" : warningShake ? "#ffd17c" : routeWarning && !unstable ? "#adffe1" : unstable ? "#d19dff" : "#8cefff";
       ctx.fillRect(platform.x + xOffset, y, platform.width, 4);
       ctx.shadowBlur = 0;
       for (let x = platform.x + 18; x < platform.x + platform.width - 12; x += 42) {
@@ -320,10 +362,14 @@
         ctx.stroke();
       }
       ctx.restore();
-      ctx.fillStyle = activeShake ? "#ffb9a2" : unstable ? "#e1caff" : "#bcf7ff";
+      ctx.fillStyle = activeShake ? "#ffb9a2" : routeWarning && !unstable ? "#baffde" : unstable ? "#e1caff" : "#bcf7ff";
       ctx.font = "800 7px ui-sans-serif, system-ui";
       ctx.textAlign = "center";
-      ctx.fillText(unstable ? "UNSTABLE" : "STABLE LEDGE", platform.x + platform.width / 2, y - 7);
+      ctx.fillText(
+        unstable ? "UNSTABLE" : routeWarning ? "TARGET · STABLE LEDGE" : "STABLE LEDGE",
+        platform.x + platform.width / 2,
+        y - 7
+      );
     }
   }
 
@@ -433,49 +479,74 @@
     const phase = tremorPhase();
     const active = tremorActive();
     const warning = firstTremorWarning();
+    const routeWarning = stableRouteWarning();
     const tremorTime = active
       ? Math.ceil(tremorDuration - (phase - (tremorPeriod - tremorDuration)))
       : secondsUntilTremor();
     ctx.textAlign = "right";
-    ctx.fillStyle = active || warning ? "#ffbd77" : "#c5e8f1";
+    ctx.fillStyle = active || warning || routeWarning ? "#ffbd77" : "#c5e8f1";
     ctx.font = "800 10px ui-sans-serif, system-ui";
     ctx.fillText(
-      warning
+      routeWarning
+        ? `STABLE LEDGE WARNING · ${tremorTime}s`
+        : warning
         ? `FIRST TREMOR WARNING · ${tremorTime}s`
         : active
           ? `MAGNETIC TREMOR · ${tremorTime}s`
-          : firstTremorSurvived ? "FIRST TREMOR SURVIVED" : `FIRST TREMOR IN ${tremorTime}s`,
+          : stableRouteSurvived
+            ? "STABLE ROUTE CLEARED"
+            : firstTremorSurvived ? "FIRST TREMOR SURVIVED" : `FIRST TREMOR IN ${tremorTime}s`,
       940,
       31
     );
     ctx.font = "10px ui-sans-serif, system-ui";
     ctx.fillStyle = "#d2e0eb";
     ctx.fillText(
-      warning
+      routeWarning
+        ? "REACH A CYAN STABLE LEDGE BEFORE THE TREMOR"
+        : warning
         ? "WARNING · REACH THE CENTRAL SAFE ZONE"
         : active
-          ? "UNSTABLE LEDGES FLICKER · SHELTER IN A SAFE ZONE"
-          : `NEXT TREMOR IN ${tremorTime}s · SAFE ZONES ARE STABLE`,
+            ? !firstTremorSurvived
+              ? "FIRST TREMOR · SHELTER IN THE CENTRAL SAFE ZONE"
+              : stableRouteSurvived || !stableRouteActive()
+                ? "UNSTABLE LEDGES DROP · STABLE LEDGES HOLD"
+                : "UNSTABLE LEDGES DROP · LAND ON A STABLE LEDGE"
+          : stableRouteSurvived
+            ? `NEXT TREMOR IN ${tremorTime}s · UNSTABLE LEDGES WILL DROP`
+            : firstTremorSurvived
+              ? `PHASE 2 · USE STABLE LEDGES · NEXT TREMOR IN ${tremorTime}s`
+              : `NEXT TREMOR IN ${tremorTime}s · SAFE ZONES ARE STABLE`,
       940,
       49
     );
   }
 
   function drawTremorWarning() {
-    if (!firstTremorWarning()) return;
+    const firstWarning = firstTremorWarning();
+    const routeWarning = stableRouteWarning();
+    if (!firstWarning && !routeWarning) return;
     const pulse = .78 + Math.sin(elapsed * 12) * .16;
-    const sheltered = safeZoneAtPlayer() === centralSafeZoneIndex;
+    const targetSecured = firstWarning
+      ? safeZoneAtPlayer() === centralSafeZoneIndex
+      : stableLedgeAtPlayer();
     ctx.save();
     ctx.globalAlpha = pulse;
-    roundedPanel(300, 15, 360, 58, 8, "#4a2d32ed", "#ffd17c");
-    ctx.fillStyle = "#ffe1a0";
+    roundedPanel(300, 15, 360, 58, 8, routeWarning ? "#173a3bed" : "#4a2d32ed", routeWarning ? "#9affd9" : "#ffd17c");
+    ctx.fillStyle = routeWarning ? "#baffde" : "#ffe1a0";
     ctx.font = "900 10px ui-sans-serif, system-ui";
     ctx.textAlign = "center";
-    ctx.fillText("FIRST MAGNETIC TREMOR WARNING", 480, 36);
-    ctx.fillStyle = sheltered ? "#baffde" : "#fff3d4";
+    ctx.fillText(
+      routeWarning ? "UNSTABLE PLATFORMS · STABLE ROUTE WARNING" : "FIRST MAGNETIC TREMOR WARNING",
+      480,
+      36
+    );
+    ctx.fillStyle = targetSecured ? "#baffde" : "#fff3d4";
     ctx.font = "800 8px ui-sans-serif, system-ui";
     ctx.fillText(
-      `${sheltered ? "SAFE ZONE SECURED" : "REACH CENTRAL SAFE ZONE"} · ${secondsUntilTremor()}s`,
+      `${routeWarning
+        ? targetSecured ? "STABLE LEDGE SECURED" : "JUMP TO A STABLE LEDGE"
+        : targetSecured ? "SAFE ZONE SECURED" : "REACH CENTRAL SAFE ZONE"} · ${secondsUntilTremor()}s`,
       480,
       56
     );
@@ -486,7 +557,9 @@
     const deposit = nearestDeposit();
     const zoneIndex = safeZoneAtPlayer();
     let message = "";
-    if (firstTremorWarning() && zoneIndex !== centralSafeZoneIndex) {
+    if (stableRouteWarning() && !stableLedgeAtPlayer()) {
+      message = "PHASE 2 · JUMP TO A STABLE LEDGE";
+    } else if (firstTremorWarning() && zoneIndex !== centralSafeZoneIndex) {
       message = "WARNING · REACH CENTRAL SAFE ZONE";
     } else if (deposit) {
       message = "E  COLLECT MAGNETIC ORE";
@@ -501,7 +574,7 @@
 
     const promptWidth = 166;
     const x = clamp(playerCenterX() - promptWidth / 2, 8, width - promptWidth - 8);
-    const promptOffset = message.startsWith("WARNING") ? 68 : 28;
+    const promptOffset = message.startsWith("WARNING") || message.startsWith("PHASE 2") ? 68 : 28;
     const y = clamp(player.y - promptOffset, 12, floorY - 28);
     roundedPanel(x, y, promptWidth, 20, 5, "#15263bed", "#78eaff");
     ctx.fillStyle = "#e9fbff";
@@ -628,6 +701,26 @@
         player.grounded = true;
         lastSafeZoneIndex = 0;
         hint.textContent = "The tremor caught you outside the Central Safe Zone. Returned to the entry; reach the marked safe zone before the next warning.";
+      }
+    }
+    if (
+      tremorActive()
+      && stableRouteActive()
+      && tremorCycle !== handledStableRouteCycle
+    ) {
+      handledStableRouteCycle = tremorCycle;
+      if (stableLedgeAtPlayer()) {
+        stableRouteSurvived = true;
+        hint.textContent = "Stable ledge secured! Unstable platforms dropped, but the stable route held through the tremor.";
+      } else {
+        const centralZone = safeZones[centralSafeZoneIndex];
+        player.x = centralZone.spawnX;
+        player.y = floorY - player.height;
+        player.velocityX = 0;
+        player.velocityY = 0;
+        player.grounded = true;
+        lastSafeZoneIndex = centralSafeZoneIndex;
+        hint.textContent = "The tremor removed unstable ledges. Jump onto a highlighted stable ledge before the next warning.";
       }
     }
     syncStatus();
