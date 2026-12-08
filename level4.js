@@ -47,6 +47,7 @@
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const recordedCount = () => stations.filter((station) => station.recorded).length;
+  const nextStation = () => stations.find((station) => !station.recorded);
   const formatReading = (value) => `+${String(value).padStart(3, "0")}`;
 
   function syncStatus() {
@@ -222,7 +223,8 @@
     const nearby = Math.abs(player.x + player.width / 2 - x) <= 78
       && Math.abs(player.y + player.height - y) <= 52;
     const active = station.recorded;
-    const tint = active ? "#7cffd0" : "#5dddf6";
+    const target = station === nextStation();
+    const tint = active ? "#7cffd0" : mainArrayActive && target ? "#ffd166" : "#5dddf6";
     const pulse = mainArrayActive
       ? .78 + Math.sin(elapsed * 4 + index) * .15
       : .58 + Math.sin(elapsed * 2.5 + index) * .12;
@@ -259,7 +261,15 @@
       }
     }
 
-    roundedPanel(x - 34, y - 48, 68, 38, 6, "#293852", active ? "#7cffd0" : "#7adff4");
+    roundedPanel(
+      x - 34,
+      y - 48,
+      68,
+      38,
+      6,
+      "#293852",
+      active ? "#7cffd0" : mainArrayActive && target ? "#ffd166" : "#7adff4"
+    );
     ctx.fillStyle = "#101b30";
     ctx.fillRect(x - 25, y - 41, 50, 19);
     ctx.fillStyle = active ? "#caffef" : "#85efff";
@@ -280,8 +290,18 @@
       const promptX = x + (x > 700 ? -92 : 92);
       const prompt = !mainArrayActive
         ? "ACTIVATE MAIN ARRAY FIRST"
-        : active ? `E  VIEW ${formatReading(station.elevation)}` : "E  TAKE ELEVATION READING";
-      roundedPanel(promptX - 66, y - 87, 132, 18, 5, "#15263bed", active ? "#7cffd0" : "#ffd47a");
+        : active
+          ? `E  VIEW ${formatReading(station.elevation)}`
+          : target ? "E  ACTIVATE NEXT STATION" : `NEXT: ${nextStation()?.name ?? "COMPLETE"}`;
+      roundedPanel(
+        promptX - 66,
+        y - 87,
+        132,
+        18,
+        5,
+        "#15263bed",
+        active ? "#7cffd0" : target ? "#ffd47a" : "#7adff4"
+      );
       ctx.fillStyle = "#fff2d6";
       ctx.font = "700 7px ui-sans-serif, system-ui";
       ctx.fillText(prompt, promptX, y - 75);
@@ -389,6 +409,25 @@
       ctx.beginPath();
       ctx.arc(122 + i * 18, 47, 4.5, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    roundedPanel(218, 17, 338, 56, 8, "#111d34dd", "#8ba0bd88");
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#a9c1d9";
+    ctx.font = "700 8px ui-sans-serif, system-ui";
+    ctx.fillText("ACTIVATION ORDER", 231, 34);
+    for (let i = 0; i < stations.length; i++) {
+      const station = stations[i];
+      const target = station === nextStation();
+      const cardX = 229 + i * 105;
+      const fill = station.recorded ? "#1d5b55" : target ? "#56402d" : "#17263c";
+      const stroke = station.recorded ? "#71f4c9" : target ? "#ffd166" : "#60728b";
+      const label = ["LOWER", "MID-SHAFT", "UPPER"][i];
+      roundedPanel(cardX, 42, 98, 21, 4, fill, stroke);
+      ctx.textAlign = "center";
+      ctx.fillStyle = station.recorded ? "#b7ffe0" : target ? "#ffe5a0" : "#a9c1d9";
+      ctx.font = "700 7px ui-sans-serif, system-ui";
+      ctx.fillText(`${String(i + 1).padStart(2, "0")}  ${label}`, cardX + 49, 56);
     }
 
     ctx.textAlign = "right";
@@ -514,7 +553,7 @@
       if (!mainArrayActive && nearMainControl) {
         mainArrayActive = true;
         activationStartedAt = elapsed;
-        hint.textContent = "Main array activated. Watch the cobalt-alloy indicators cycle, then record each station with E.";
+        hint.textContent = "Main array activated. Follow the HUD order—lower, mid-shaft, then upper—and press E at each station.";
       } else if (!mainArrayActive) {
         hint.textContent = "Locate the primary control panel on the mid-level catwalk and press E to activate the array.";
       } else if (nearMainControl) {
@@ -528,10 +567,15 @@
           hint.textContent = "Move beside a hypsometer control panel and press E to read it.";
         } else if (station.recorded) {
           hint.textContent = `${station.name} reading: ${formatReading(station.elevation)}.`;
+        } else if (station !== nextStation()) {
+          hint.textContent = `Wrong order. Activate ${nextStation()?.name ?? "the next station"} next, as shown on the HUD.`;
         } else {
           station.recorded = true;
           syncStatus();
-          hint.textContent = `${station.name} recorded ${formatReading(station.elevation)}.`;
+          const followingStation = nextStation();
+          hint.textContent = followingStation
+            ? `${station.name} recorded ${formatReading(station.elevation)}. Next: ${followingStation.name}.`
+            : `${station.name} recorded ${formatReading(station.elevation)}.`;
           if (recordedCount() === stations.length) completeFacility();
         }
       }
