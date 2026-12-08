@@ -28,6 +28,7 @@
     { x: 465, y: 355, name: "MID-SHAFT ARRAY", elevation: 120, recorded: false },
     { x: 790, y: 245, name: "UPPER ARRAY", elevation: 230, recorded: false }
   ];
+  const mainControl = { x: 380, y: 355 };
   const player = {
     x: 55,
     y: 433,
@@ -39,6 +40,8 @@
     climbing: false,
     step: 0
   };
+  let mainArrayActive = false;
+  let activationStartedAt = 0;
   let elapsed = 0;
   let previousTime = 0;
 
@@ -48,11 +51,22 @@
 
   function syncStatus() {
     const complete = recordedCount() === stations.length;
-    status.classList.remove("offline", "starting", "online");
-    status.classList.add(complete ? "online" : "offline");
-    statusText.textContent = complete
+    const activating = mainArrayActive && elapsed - activationStartedAt < 2.2;
+    const statusClass = complete || (mainArrayActive && !activating)
+      ? "online"
+      : mainArrayActive ? "starting" : "offline";
+    const message = complete
       ? "ALL STATIONS MEASURED"
-      : `ARRAYS ONLINE ${recordedCount()}/${stations.length}`;
+      : !mainArrayActive
+        ? "MAIN ARRAY OFFLINE"
+        : activating
+          ? "ARRAY ACTIVATING"
+          : `ARRAY ONLINE · ${recordedCount()}/${stations.length}`;
+    if (!status.classList.contains(statusClass)) {
+      status.classList.remove("offline", "starting", "online");
+      status.classList.add(statusClass);
+    }
+    if (statusText.textContent !== message) statusText.textContent = message;
   }
 
   function roundedPanel(x, y, w, h, radius, fill, stroke) {
@@ -209,15 +223,19 @@
       && Math.abs(player.y + player.height - y) <= 52;
     const active = station.recorded;
     const tint = active ? "#7cffd0" : "#5dddf6";
-    const pulse = .76 + Math.sin(elapsed * 4 + index) * .16;
+    const pulse = mainArrayActive
+      ? .78 + Math.sin(elapsed * 4 + index) * .15
+      : .58 + Math.sin(elapsed * 2.5 + index) * .12;
+    const primary = index === 1;
 
     ctx.save();
     ctx.globalAlpha = active ? 1 : pulse;
     ctx.shadowColor = tint;
-    ctx.shadowBlur = nearby ? 18 : 10;
+    ctx.shadowBlur = nearby ? 18 : primary ? 17 : 10;
 
-    for (const [rodIndex, offset] of [-18, 0, 18].entries()) {
-      const top = y - (rodIndex === 1 ? 108 : 94);
+    const rods = primary ? [-36, -18, 0, 18, 36] : [-18, 0, 18];
+    for (const [rodIndex, offset] of rods.entries()) {
+      const top = y - (primary ? (rodIndex === 2 ? 150 : 136) : (rodIndex === 1 ? 108 : 94));
       const alloy = ctx.createLinearGradient(x + offset - 5, 0, x + offset + 5, 0);
       alloy.addColorStop(0, "#294763");
       alloy.addColorStop(.45, active ? "#8affd5" : "#62dffc");
@@ -229,6 +247,15 @@
       for (let tick = top + 12; tick < y - 18; tick += 13) {
         ctx.fillStyle = "#e2f5ff";
         ctx.fillRect(x + offset + (rodIndex === 2 ? -8 : 5), tick, 3, 1);
+      }
+      if (mainArrayActive && !active) {
+        const indicatorY = y - 18 - ((elapsed * 76 + rodIndex * 21) % (y - top - 24));
+        ctx.fillStyle = "#c9fbff";
+        ctx.shadowColor = "#79efff";
+        ctx.shadowBlur = 9;
+        ctx.beginPath();
+        ctx.arc(x + offset, indicatorY, primary ? 3 : 2, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
 
@@ -248,14 +275,57 @@
     ctx.fillStyle = "#e9f4ff";
     ctx.font = "700 8px ui-sans-serif, system-ui";
     ctx.textAlign = "center";
-    ctx.fillText(station.name, x, y - 119);
+    ctx.fillText(station.name, x, y - (primary ? 162 : 119));
     if (nearby) {
       const promptX = x + (x > 700 ? -92 : 92);
-      const prompt = active ? `E  VIEW ${formatReading(station.elevation)}` : "E  TAKE ELEVATION READING";
+      const prompt = !mainArrayActive
+        ? "ACTIVATE MAIN ARRAY FIRST"
+        : active ? `E  VIEW ${formatReading(station.elevation)}` : "E  TAKE ELEVATION READING";
       roundedPanel(promptX - 66, y - 87, 132, 18, 5, "#15263bed", active ? "#7cffd0" : "#ffd47a");
       ctx.fillStyle = "#fff2d6";
       ctx.font = "700 7px ui-sans-serif, system-ui";
       ctx.fillText(prompt, promptX, y - 75);
+    }
+  }
+
+  function drawMainControl() {
+    const { x, y } = mainControl;
+    const nearby = Math.abs(player.x + player.width / 2 - x) <= 68
+      && Math.abs(player.y + player.height - y) <= 48;
+    const activating = mainArrayActive && elapsed - activationStartedAt < 2.2;
+    const pulse = .72 + Math.sin(elapsed * 5) * .16;
+
+    ctx.save();
+    ctx.shadowColor = mainArrayActive ? "#7affd0" : "#ffd166";
+    ctx.shadowBlur = nearby ? 18 : 9;
+    roundedPanel(x - 25, y - 75, 50, 67, 7, "#26364f", mainArrayActive ? "#7affd0" : "#ffc96f");
+    roundedPanel(x - 18, y - 66, 36, 27, 4, "#111d32", mainArrayActive ? "#7affd0" : "#8fa5bc");
+    ctx.fillStyle = mainArrayActive ? "#b9ffe5" : "#f2d89f";
+    ctx.font = "800 7px ui-sans-serif, system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText(mainArrayActive ? activating ? "STARTING" : "ONLINE" : "MAIN ARRAY", x, y - 55);
+    for (let i = 0; i < 3; i++) {
+      const lit = mainArrayActive && (activating ? elapsed - activationStartedAt > i * .38 : true);
+      ctx.globalAlpha = lit ? 1 : mainArrayActive ? pulse : .75;
+      ctx.fillStyle = lit ? "#7bffd1" : "#ffc96f";
+      ctx.shadowColor = ctx.fillStyle;
+      ctx.shadowBlur = lit ? 10 : 5;
+      ctx.beginPath();
+      ctx.arc(x - 10 + i * 10, y - 27, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    ctx.fillStyle = "#fff0c8";
+    ctx.font = "700 7px ui-sans-serif, system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText("PRIMARY CONTROL", x, y - 84);
+    if (nearby) {
+      roundedPanel(x, y - 108, 132, 18, 5, "#15263bed", mainArrayActive ? "#7cffd0" : "#ffd47a");
+      ctx.fillStyle = "#fff2d6";
+      ctx.font = "700 7px ui-sans-serif, system-ui";
+      ctx.fillText(mainArrayActive ? "MAIN ARRAY ONLINE" : "E  ACTIVATE MAIN ARRAY", x, y - 96);
     }
   }
 
@@ -334,7 +404,9 @@
     ctx.fillText(
       recordedCount() === stations.length
         ? stations.map((station) => formatReading(station.elevation)).join("  ·  ")
-        : "EXPLORE THE CATWALKS · ACTIVATE EACH STATION WITH E",
+        : mainArrayActive
+          ? "MAIN ARRAY ONLINE · RECORD EACH STATION WITH E"
+          : "FIND THE PRIMARY CONTROL · PRESS E TO ACTIVATE",
       940,
       48
     );
@@ -345,6 +417,7 @@
     drawRoom();
     drawLadders();
     for (let i = 0; i < stations.length; i++) drawStation(stations[i], i);
+    drawMainControl();
     drawPlayer();
     drawOverlay();
   }
@@ -436,23 +509,36 @@
 
     if (keys.has("interact")) {
       keys.delete("interact");
-      const station = stations.find((item) =>
-        Math.abs(player.x + player.width / 2 - item.x) <= 78
-        && Math.abs(player.y + player.height - item.y) <= 52
-      );
-      if (!station) {
-        hint.textContent = "Move beside a hypsometer control panel and press E to read it.";
-      } else if (station.recorded) {
-        hint.textContent = `${station.name} reading: ${formatReading(station.elevation)}.`;
+      const nearMainControl = Math.abs(player.x + player.width / 2 - mainControl.x) <= 68
+        && Math.abs(player.y + player.height - mainControl.y) <= 48;
+      if (!mainArrayActive && nearMainControl) {
+        mainArrayActive = true;
+        activationStartedAt = elapsed;
+        hint.textContent = "Main array activated. Watch the cobalt-alloy indicators cycle, then record each station with E.";
+      } else if (!mainArrayActive) {
+        hint.textContent = "Locate the primary control panel on the mid-level catwalk and press E to activate the array.";
+      } else if (nearMainControl) {
+        hint.textContent = "The main hypsometer array is online. Move to a station and press E to record its reading.";
       } else {
-        station.recorded = true;
-        syncStatus();
-        hint.textContent = `${station.name} recorded ${formatReading(station.elevation)}.`;
-        if (recordedCount() === stations.length) completeFacility();
+        const station = stations.find((item) =>
+          Math.abs(player.x + player.width / 2 - item.x) <= 78
+          && Math.abs(player.y + player.height - item.y) <= 52
+        );
+        if (!station) {
+          hint.textContent = "Move beside a hypsometer control panel and press E to read it.";
+        } else if (station.recorded) {
+          hint.textContent = `${station.name} reading: ${formatReading(station.elevation)}.`;
+        } else {
+          station.recorded = true;
+          syncStatus();
+          hint.textContent = `${station.name} recorded ${formatReading(station.elevation)}.`;
+          if (recordedCount() === stations.length) completeFacility();
+        }
       }
     }
 
     elapsed += delta;
+    syncStatus();
   }
 
   function frame(timestamp) {
