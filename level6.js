@@ -26,8 +26,8 @@
     { x: 0, y: floorY, width: width, unstable: false, phase: 0 },
     { x: 120, y: 380, width: 220, unstable: true, phase: .4 },
     { x: 370, y: 380, width: 210, unstable: false, phase: 1.6 },
-    { x: 640, y: 380, width: 210, unstable: false, phase: 2.7 },
-    { x: 390, y: 270, width: 210, unstable: true, phase: 3.8 }
+    { x: 590, y: 380, width: 210, unstable: false, phase: 2.7 },
+    { x: 390, y: 280, width: 210, unstable: true, phase: 3.8 }
   ];
   const safeZones = [
     { x: 0, width: 132, spawnX: 48, name: "ENTRY SAFE ZONE" },
@@ -41,6 +41,7 @@
     { x: 735, platform: 3, collected: false },
     { x: 490, platform: 4, collected: false }
   ];
+  const tremorOreTarget = 2;
   const player = {
     x: 48,
     y: floorY - 42,
@@ -59,10 +60,14 @@
   let firstTremorSurvived = false;
   let stableRouteSurvived = false;
   let safeZoneRouteProgress = 0;
+  let phase4StartCycle = -1;
+  let phase4Started = false;
+  let tremorMinedOre = 0;
   let navigationStarted = false;
   let handledTremorCycle = -1;
   let handledStableRouteCycle = -1;
   let handledNavigationCycle = -1;
+  let handledMiningCycle = -1;
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const collectedCount = () => deposits.filter((deposit) => deposit.collected).length;
@@ -84,6 +89,15 @@
     && Math.floor(elapsed / tremorPeriod) > handledStableRouteCycle;
   const safeZoneNavigationWarning = () =>
     safeZoneNavigationActive()
+    && tremorPhase() >= warningStartsAt
+    && !tremorActive();
+  const phase4Active = () =>
+    stableRouteSurvived
+    && safeZoneRouteProgress === safeZoneRoute.length
+    && Math.floor(elapsed / tremorPeriod) > phase4StartCycle;
+  const phase4Warning = () =>
+    phase4Active()
+    && tremorMinedOre < tremorOreTarget
     && tremorPhase() >= warningStartsAt
     && !tremorActive();
   const nextSafeZoneIndex = () => safeZoneRoute[safeZoneRouteProgress];
@@ -169,7 +183,12 @@
     } else if (firstTremorSurvived && !stableRouteSurvived) {
       message = "FIRST TREMOR SURVIVED · PREPARE FOR PHASE 2";
       statusClass = "online";
-    } else if (stableRouteSurvived && tremorActive() && !safeZoneNavigationActive()) {
+    } else if (
+      stableRouteSurvived
+      && tremorActive()
+      && !safeZoneNavigationActive()
+      && !phase4Active()
+    ) {
       message = "STABLE ROUTE SURVIVED · KEEP MOVING";
       statusClass = "online";
     } else if (tremorActive() && safeZoneNavigationActive()) {
@@ -185,8 +204,26 @@
       const zoneName = safeZones[nextSafeZoneIndex()].name.split(" ")[0];
       message = `PHASE 3 · ${safeZoneRouteProgress + 1}/3 ${zoneName} · ${secondsUntilTremor()}s`;
       statusClass = "starting";
+    } else if (tremorActive() && phase4Active() && tremorMinedOre < tremorOreTarget) {
+      const onStableLedge = stableLedgeAtPlayer();
+      message = onStableLedge
+        ? `PHASE 4 · MINE TREMOR ORE ${tremorMinedOre}/${tremorOreTarget}`
+        : "PHASE 4 · REACH A STABLE LEDGE";
+      statusClass = onStableLedge ? "online" : "starting";
+    } else if (phase4Warning()) {
+      const onStableLedge = stableLedgeAtPlayer();
+      message = onStableLedge
+        ? `WARNING · STABLE LEDGE SECURED · ${secondsUntilTremor()}s`
+        : `WARNING · REACH A STABLE LEDGE · ${secondsUntilTremor()}s`;
+      statusClass = onStableLedge ? "online" : "starting";
+    } else if (phase4Active() && tremorMinedOre < tremorOreTarget) {
+      message = `PHASE 4 · TREMOR ORE ${tremorMinedOre}/${tremorOreTarget} · ${secondsUntilTremor()}s`;
+      statusClass = "starting";
+    } else if (phase4Active()) {
+      message = `PHASE 4 · ORE ${collectedCount()}/${deposits.length} · EXTRACT`;
+      statusClass = "online";
     } else if (stableRouteSurvived && safeZoneRouteProgress === safeZoneRoute.length) {
-      message = `SAFE ZONE ROUTE COMPLETE · ORE ${collectedCount()}/${deposits.length}`;
+      message = "SAFE ZONE ROUTE COMPLETE · PHASE 4 NEXT";
       statusClass = inSafeZone || stableLedgeAtPlayer() ? "online" : "starting";
     } else if (stableRouteSurvived && firstTremorSurvived) {
       message = `STABLE ROUTE CLEARED · ORE ${collectedCount()}/${deposits.length}`;
@@ -352,8 +389,9 @@
       const y = platformY(platform);
       const unstable = platform.unstable;
       const activeShake = unstable && tremorActive();
-      const warningShake = unstable && (firstTremorWarning() || stableRouteWarning());
-      const routeWarning = stableRouteWarning();
+      const miningWarning = phase4Warning();
+      const stableTargetWarning = stableRouteWarning() || miningWarning;
+      const warningShake = unstable && (firstTremorWarning() || stableTargetWarning);
       const xOffset = activeShake
         ? Math.sin(elapsed * 42 + platform.phase) * 3
         : warningShake ? Math.sin(elapsed * 15 + platform.phase) * 1.5 : 0;
@@ -363,8 +401,8 @@
       metal.addColorStop(1, "#1a2c43");
       ctx.save();
       ctx.globalAlpha = activeShake ? .55 + Math.sin(elapsed * 35) * .2 : 1;
-      ctx.shadowColor = activeShake ? "#ff8a75" : warningShake ? "#ffca70" : routeWarning && !unstable ? "#9affd9" : unstable ? "#b777ff" : "#5ae3f5";
-      ctx.shadowBlur = activeShake || warningShake || (routeWarning && !unstable) ? 18 : 8;
+      ctx.shadowColor = activeShake ? "#ff8a75" : warningShake ? "#ffca70" : stableTargetWarning && !unstable ? "#9affd9" : unstable ? "#b777ff" : "#5ae3f5";
+      ctx.shadowBlur = activeShake || warningShake || (stableTargetWarning && !unstable) ? 18 : 8;
       roundedPanel(
         platform.x + xOffset,
         y + 4,
@@ -372,9 +410,9 @@
         26,
         5,
         metal,
-        activeShake ? "#ff9a84" : warningShake ? "#ffdb87" : routeWarning && !unstable ? "#aaffd9" : unstable ? "#bf8dff" : "#78eaff"
+        activeShake ? "#ff9a84" : warningShake ? "#ffdb87" : stableTargetWarning && !unstable ? "#aaffd9" : unstable ? "#bf8dff" : "#78eaff"
       );
-      ctx.fillStyle = activeShake ? "#ff977e" : warningShake ? "#ffd17c" : routeWarning && !unstable ? "#adffe1" : unstable ? "#d19dff" : "#8cefff";
+      ctx.fillStyle = activeShake ? "#ff977e" : warningShake ? "#ffd17c" : stableTargetWarning && !unstable ? "#adffe1" : unstable ? "#d19dff" : "#8cefff";
       ctx.fillRect(platform.x + xOffset, y, platform.width, 4);
       ctx.shadowBlur = 0;
       for (let x = platform.x + 18; x < platform.x + platform.width - 12; x += 42) {
@@ -393,11 +431,11 @@
         ctx.stroke();
       }
       ctx.restore();
-      ctx.fillStyle = activeShake ? "#ffb9a2" : routeWarning && !unstable ? "#baffde" : unstable ? "#e1caff" : "#bcf7ff";
+      ctx.fillStyle = activeShake ? "#ffb9a2" : stableTargetWarning && !unstable ? "#baffde" : unstable ? "#e1caff" : "#bcf7ff";
       ctx.font = "800 7px ui-sans-serif, system-ui";
       ctx.textAlign = "center";
       ctx.fillText(
-        unstable ? "UNSTABLE" : routeWarning ? "TARGET · STABLE LEDGE" : "STABLE LEDGE",
+        unstable ? "UNSTABLE" : stableTargetWarning ? "TARGET · STABLE LEDGE" : "STABLE LEDGE",
         platform.x + platform.width / 2,
         y - 7
       );
@@ -505,27 +543,40 @@
     ctx.fillText(`${collectedCount()} / ${deposits.length}`, 31, 62);
     ctx.fillStyle = "#c0d0e0";
     ctx.font = "700 7px ui-sans-serif, system-ui";
-    ctx.fillText(collectedCount() === deposits.length ? "ALL DEPOSITS RECOVERED" : "COLLECT ORE · REACH EXTRACTION", 88, 59);
+    ctx.fillText(
+      phase4Active()
+        ? `TREMOR ORE ${tremorMinedOre}/${tremorOreTarget}`
+        : collectedCount() === deposits.length ? "ALL DEPOSITS RECOVERED" : "COLLECT ORE · REACH EXTRACTION",
+      88,
+      59
+    );
 
     const phase = tremorPhase();
     const active = tremorActive();
     const warning = firstTremorWarning();
     const routeWarning = stableRouteWarning();
     const navigationWarning = safeZoneNavigationWarning();
+    const miningWarning = phase4Warning();
     const navigationActive = safeZoneNavigationActive();
     const tremorTime = active
       ? Math.ceil(tremorDuration - (phase - (tremorPeriod - tremorDuration)))
       : secondsUntilTremor();
     ctx.textAlign = "right";
-    ctx.fillStyle = active || warning || routeWarning || navigationWarning ? "#ffbd77" : "#c5e8f1";
+    ctx.fillStyle = active || warning || routeWarning || navigationWarning || miningWarning ? "#ffbd77" : "#c5e8f1";
     ctx.font = "800 10px ui-sans-serif, system-ui";
     ctx.fillText(
-      navigationWarning
+      miningWarning
+        ? `MINING TREMOR WARNING · ${tremorTime}s`
+        : navigationWarning
         ? `SAFE ZONE WARNING · ${tremorTime}s`
         : routeWarning
         ? `STABLE LEDGE WARNING · ${tremorTime}s`
         : warning
         ? `FIRST TREMOR WARNING · ${tremorTime}s`
+        : phase4Active()
+          ? tremorMinedOre < tremorOreTarget
+            ? active ? `MINE TREMOR ORE · ${tremorTime}s` : `TREMOR ORE ${tremorMinedOre}/${tremorOreTarget}`
+            : `TREMOR ORE SECURED · ${collectedCount()}/${deposits.length}`
         : navigationActive
           ? active
             ? `SAFE ZONE TREMOR · ${tremorTime}s`
@@ -541,12 +592,22 @@
     ctx.font = "10px ui-sans-serif, system-ui";
     ctx.fillStyle = "#d2e0eb";
     ctx.fillText(
-      navigationWarning
+      miningWarning
+        ? stableLedgeAtPlayer()
+          ? "STABLE LEDGE SECURED · MINE DURING THE TREMOR"
+          : "REACH A HIGHLIGHTED STABLE LEDGE"
+        : navigationWarning
         ? `NEXT CHECKPOINT: ${safeZones[nextSafeZoneIndex()].name} · SHELTER BEFORE TREMOR`
         : routeWarning
         ? "REACH A CYAN STABLE LEDGE BEFORE THE TREMOR"
         : warning
         ? "WARNING · REACH THE CENTRAL SAFE ZONE"
+        : phase4Active()
+          ? tremorMinedOre < tremorOreTarget
+            ? active
+              ? "MINE COBALT FROM STABLE LEDGES"
+              : `TREMOR ORE REQUIRED · ${tremorMinedOre}/${tremorOreTarget} · WATCH THE WARNING`
+            : "COLLECT REMAINING ORE · EXTRACT"
         : navigationActive
           ? active
             ? "SHELTER IN ANY SAFE ZONE · FOLLOW THE NEXT CHECKPOINT"
@@ -558,7 +619,7 @@
                 ? "UNSTABLE LEDGES DROP · STABLE LEDGES HOLD"
                 : "UNSTABLE LEDGES DROP · LAND ON A STABLE LEDGE"
           : stableRouteSurvived && safeZoneRouteProgress === safeZoneRoute.length
-            ? "SAFE ZONE ROUTE COMPLETE · RECOVER ALL ORE"
+            ? `SAFE ZONE ROUTE COMPLETE · PHASE 4 IN ${tremorTime}s`
           : stableRouteSurvived
             ? `NEXT TREMOR IN ${tremorTime}s · UNSTABLE LEDGES WILL DROP`
             : firstTremorSurvived
@@ -573,13 +634,16 @@
     const firstWarning = firstTremorWarning();
     const routeWarning = stableRouteWarning();
     const navigationWarning = safeZoneNavigationWarning();
-    if (!firstWarning && !routeWarning && !navigationWarning) return;
+    const miningWarning = phase4Warning();
+    if (!firstWarning && !routeWarning && !navigationWarning && !miningWarning) return;
     const pulse = .78 + Math.sin(elapsed * 12) * .16;
     const targetSecured = firstWarning
       ? safeZoneAtPlayer() === centralSafeZoneIndex
       : routeWarning
         ? stableLedgeAtPlayer()
-        : safeZoneAtPlayer() === nextSafeZoneIndex();
+        : navigationWarning
+          ? safeZoneAtPlayer() === nextSafeZoneIndex()
+          : stableLedgeAtPlayer();
     ctx.save();
     ctx.globalAlpha = pulse;
     roundedPanel(
@@ -599,7 +663,9 @@
         ? "SAFE ZONE NAVIGATION · TREMOR WARNING"
         : routeWarning
           ? "UNSTABLE PLATFORMS · STABLE ROUTE WARNING"
-          : "FIRST MAGNETIC TREMOR WARNING",
+          : miningWarning
+            ? "MINING TREMOR WARNING · STABLE LEDGES HOLD"
+            : "FIRST MAGNETIC TREMOR WARNING",
       480,
       36
     );
@@ -610,7 +676,11 @@
         ? targetSecured ? "CHECKPOINT REACHED" : `NEXT: ${safeZones[nextSafeZoneIndex()].name}`
         : routeWarning
           ? targetSecured ? "STABLE LEDGE SECURED" : "JUMP TO A STABLE LEDGE"
-          : targetSecured ? "SAFE ZONE SECURED" : "REACH CENTRAL SAFE ZONE"} · ${secondsUntilTremor()}s`,
+          : miningWarning
+            ? targetSecured
+              ? `STABLE LEDGE SECURED · TREMOR ORE ${tremorMinedOre}/${tremorOreTarget}`
+              : "REACH A STABLE LEDGE TO MINE"
+            : targetSecured ? "SAFE ZONE SECURED" : "REACH CENTRAL SAFE ZONE"} · ${secondsUntilTremor()}s`,
       480,
       56
     );
@@ -623,13 +693,39 @@
     let message = "";
     if (safeZoneNavigationWarning() && zoneIndex !== nextSafeZoneIndex()) {
       message = "PHASE 3 · REACH NEXT SAFE ZONE";
+    } else if (phase4Warning() && !stableLedgeAtPlayer()) {
+      message = "PHASE 4 · REACH A STABLE LEDGE";
     } else if (stableRouteWarning() && !stableLedgeAtPlayer()) {
       message = "PHASE 2 · JUMP TO A STABLE LEDGE";
     } else if (firstTremorWarning() && zoneIndex !== centralSafeZoneIndex) {
       message = "WARNING · REACH CENTRAL SAFE ZONE";
+    } else if (deposit && !phase4Active()) {
+      message = safeZoneRouteProgress === safeZoneRoute.length
+        ? "PHASE 4 · WAIT FOR NEXT CYCLE"
+        : "PHASE 4 · COMPLETE SAFE-ZONE ROUTE";
+    } else if (deposit && tremorActive() && platforms[deposit.platform].unstable) {
+      message = "UNSTABLE VEIN · WAIT FOR TREMOR TO PASS";
+    } else if (deposit && tremorActive() && !stableLedgeAtPlayer()) {
+      message = "MINE TREMOR ORE FROM A STABLE LEDGE";
+    } else if (deposit && !tremorActive() && !platforms[deposit.platform].unstable) {
+      message = "STABLE VEIN · WAIT FOR A TREMOR";
     } else if (deposit) {
       message = "E  COLLECT MAGNETIC ORE";
-    } else if (zoneIndex === safeZones.length - 1 && collectedCount() === deposits.length) {
+    } else if (zoneIndex === safeZones.length - 1 && !phase4Active()) {
+      message = safeZoneRouteProgress === safeZoneRoute.length
+        ? "PHASE 4 · NEXT TREMOR CYCLE"
+        : "PHASE 3 · COMPLETE SAFE-ZONE ROUTE";
+    } else if (
+      zoneIndex === safeZones.length - 1
+      && collectedCount() === deposits.length
+      && tremorMinedOre < tremorOreTarget
+    ) {
+      message = `TREMOR ORE REQUIRED · ${tremorMinedOre}/${tremorOreTarget}`;
+    } else if (
+      zoneIndex === safeZones.length - 1
+      && collectedCount() === deposits.length
+      && tremorMinedOre >= tremorOreTarget
+    ) {
       message = "E  EXTRACT COBALT";
     } else if (zoneIndex === safeZones.length - 1 && collectedCount() < deposits.length) {
       message = `ORE REQUIRED · ${collectedCount()}/${deposits.length}`;
@@ -643,6 +739,8 @@
     const promptOffset = message.startsWith("WARNING")
       || message.startsWith("PHASE 2")
       || message.startsWith("PHASE 3")
+      || message.startsWith("PHASE 4")
+      || message.startsWith("MINING TREMOR")
       ? 68
       : 28;
     const y = clamp(player.y - promptOffset, 12, floorY - 28);
@@ -668,7 +766,7 @@
   function completeMine() {
     if (completed) return;
     completed = true;
-    results.textContent = `Magnetic cobalt deposits: ${collectedCount()}/${deposits.length} · Extraction zone: reached safely.`;
+    results.textContent = `Magnetic cobalt deposits: ${collectedCount()}/${deposits.length} · Tremor-mined: ${tremorMinedOre}/${tremorOreTarget} · Extraction zone: reached safely.`;
     hint.textContent = "Level 6 complete. All magnetic cobalt has been recovered and extracted.";
     completion.hidden = false;
     completion.querySelector("a").focus({ preventScroll: true });
@@ -678,16 +776,44 @@
   function interact() {
     const deposit = nearestDeposit();
     if (deposit) {
+      if (!phase4Active()) {
+        hint.textContent = safeZoneRouteProgress === safeZoneRoute.length
+          ? "Phase 4 mining unlocks after the next tremor cycle."
+          : "Complete the safe-zone route first. Mining unlocks in Phase 4.";
+        return;
+      }
+
+      const depositPlatform = platforms[deposit.platform];
+      if (tremorActive() && depositPlatform.unstable) {
+        hint.textContent = "Unstable ledges are inaccessible during tremors. Mine this vein after the tremor.";
+        return;
+      }
+      if (tremorActive() && !stableLedgeAtPlayer()) {
+        hint.textContent = "Mine tremor ore while standing on a stable ledge.";
+        return;
+      }
+      if (!tremorActive() && !depositPlatform.unstable) {
+        hint.textContent = "This stable-ledge cobalt vein is exposed only during a tremor.";
+        return;
+      }
+
       deposit.collected = true;
-      hint.textContent = `Magnetic cobalt recovered: ${collectedCount()}/${deposits.length}.`;
+      if (tremorActive()) tremorMinedOre += 1;
+      hint.textContent = `Magnetic cobalt recovered: ${collectedCount()}/${deposits.length} · Tremor-mined: ${tremorMinedOre}/${tremorOreTarget}.`;
       syncStatus();
       return;
     }
 
     const zoneIndex = safeZoneAtPlayer();
     if (zoneIndex === safeZones.length - 1) {
-      if (collectedCount() === deposits.length) {
+      if (!phase4Active()) {
+        hint.textContent = safeZoneRouteProgress === safeZoneRoute.length
+          ? "Phase 4 mining unlocks after the next tremor cycle."
+          : "Complete the safe-zone route to unlock Phase 4 mining.";
+      } else if (collectedCount() === deposits.length && tremorMinedOre >= tremorOreTarget) {
         completeMine();
+      } else if (collectedCount() === deposits.length) {
+        hint.textContent = `Mine ${tremorOreTarget - tremorMinedOre} more cobalt during tremors from stable ledges before extraction.`;
       } else {
         hint.textContent = `Extraction requires all deposits. Recover ${deposits.length - collectedCount()} more magnetic ore.`;
       }
@@ -748,9 +874,12 @@
     }
     if (safeZoneNavigationActive() && activeSafeZone === nextSafeZoneIndex()) {
       safeZoneRouteProgress += 1;
-      hint.textContent = safeZoneRouteProgress === safeZoneRoute.length
-        ? "Safe-zone route complete! All three shelters reached in order. Recover the cobalt and extract."
-        : `${safeZones[activeSafeZone].name} checkpoint reached. Next: ${safeZones[nextSafeZoneIndex()].name}. Watch the tremor warning.`;
+      if (safeZoneRouteProgress === safeZoneRoute.length) {
+        phase4StartCycle = Math.floor(elapsed / tremorPeriod);
+        hint.textContent = "Safe-zone route complete! Phase 4 mining unlocks after the next tremor cycle.";
+      } else {
+        hint.textContent = `${safeZones[activeSafeZone].name} checkpoint reached. Next: ${safeZones[nextSafeZoneIndex()].name}. Watch the tremor warning.`;
+      }
     }
 
     if (keys.has("interact")) {
@@ -759,6 +888,10 @@
     }
     elapsed += delta;
     const tremorCycle = Math.floor(elapsed / tremorPeriod);
+    if (phase4Active() && !phase4Started) {
+      phase4Started = true;
+      hint.textContent = `Phase 4 online. Mine ${tremorOreTarget} cobalt from stable ledges during tremors, then recover the remaining ore between tremors.`;
+    }
     if (safeZoneNavigationActive() && !navigationStarted) {
       navigationStarted = true;
       hint.textContent = `Phase 3: reach ${safeZones[nextSafeZoneIndex()].name}, then follow the route. Get to any safe zone when the tremor warning appears.`;
@@ -820,6 +953,25 @@
         hint.textContent = `Tremor caught you outside a safe zone. Returned to ${zone.name}; continue toward ${safeZones[nextSafeZoneIndex()].name}.`;
       } else {
         hint.textContent = `${safeZones[zoneIndex].name} held through the tremor. Next checkpoint: ${safeZones[nextSafeZoneIndex()].name}.`;
+      }
+    }
+    if (
+      tremorActive()
+      && phase4Active()
+      && tremorMinedOre < tremorOreTarget
+      && tremorCycle !== handledMiningCycle
+    ) {
+      handledMiningCycle = tremorCycle;
+      if (stableLedgeAtPlayer()) {
+        hint.textContent = `Stable ledge secured. Mine ${tremorOreTarget - tremorMinedOre} cobalt during this tremor.`;
+      } else {
+        const zone = safeZones[lastSafeZoneIndex];
+        player.x = zone.spawnX;
+        player.y = floorY - player.height;
+        player.velocityX = 0;
+        player.velocityY = 0;
+        player.grounded = true;
+        hint.textContent = `Tremor caught you off a stable ledge. Returned to ${zone.name}; reach a highlighted stable ledge before the next warning.`;
       }
     }
     syncStatus();
