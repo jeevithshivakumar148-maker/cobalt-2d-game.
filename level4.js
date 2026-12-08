@@ -9,6 +9,10 @@
   const hint = document.querySelector("#facility-hint");
   const status = document.querySelector("#facility-status");
   const statusText = document.querySelector("#facility-status-text");
+  const comparison = document.querySelector("#facility-comparison");
+  const comparisonLowerReading = document.querySelector("#comparison-lower-reading");
+  const comparisonUpperReading = document.querySelector("#comparison-upper-reading");
+  const comparisonFeedback = document.querySelector("#facility-comparison-feedback");
   const completion = document.querySelector("#facility-complete");
   const results = document.querySelector("#facility-results");
   const width = 960;
@@ -41,6 +45,7 @@
     step: 0
   };
   let mainArrayActive = false;
+  let comparisonComplete = false;
   let activationStartedAt = 0;
   let elapsed = 0;
   let previousTime = 0;
@@ -51,18 +56,20 @@
   const formatReading = (value) => `+${String(value).padStart(3, "0")}`;
 
   function syncStatus() {
-    const complete = recordedCount() === stations.length;
+    const allStationsRecorded = recordedCount() === stations.length;
     const activating = mainArrayActive && elapsed - activationStartedAt < 2.2;
-    const statusClass = complete || (mainArrayActive && !activating)
+    const statusClass = comparisonComplete || (mainArrayActive && !activating)
       ? "online"
       : mainArrayActive ? "starting" : "offline";
-    const message = complete
-      ? "ALL STATIONS MEASURED"
-      : !mainArrayActive
-        ? "MAIN ARRAY OFFLINE"
-        : activating
-          ? "ARRAY ACTIVATING"
-          : `ARRAY ONLINE · ${recordedCount()}/${stations.length}`;
+    const message = comparisonComplete
+      ? "ELEVATION DIFFERENCE VERIFIED"
+      : allStationsRecorded
+        ? "COMPARE ELEVATION READINGS"
+        : !mainArrayActive
+          ? "MAIN ARRAY OFFLINE"
+          : activating
+            ? "ARRAY ACTIVATING"
+            : `ARRAY ONLINE · ${recordedCount()}/${stations.length}`;
     if (!status.classList.contains(statusClass)) {
       status.classList.remove("offline", "starting", "online");
       status.classList.add(statusClass);
@@ -434,18 +441,24 @@
     ctx.fillStyle = "#f4d18c";
     ctx.font = "700 10px ui-sans-serif, system-ui";
     ctx.fillText(
-      recordedCount() === stations.length ? "FACILITY MEASUREMENTS COMPLETE" : "COBALT-ALLOY ARRAY NETWORK",
+      comparisonComplete
+        ? "FACILITY MEASUREMENTS COMPLETE"
+        : recordedCount() === stations.length
+          ? "COMPARE ELEVATION READINGS"
+          : "COBALT-ALLOY ARRAY NETWORK",
       940,
       31
     );
     ctx.fillStyle = "#c0d0e0";
     ctx.font = "10px ui-sans-serif, system-ui";
     ctx.fillText(
-      recordedCount() === stations.length
-        ? stations.map((station) => formatReading(station.elevation)).join("  ·  ")
-        : mainArrayActive
-          ? "MAIN ARRAY ONLINE · RECORD EACH STATION WITH E"
-          : "FIND THE PRIMARY CONTROL · PRESS E TO ACTIVATE",
+      comparisonComplete
+        ? `ELEVATION DIFFERENCE ${formatReading(stations[2].elevation - stations[0].elevation)}`
+        : recordedCount() === stations.length
+          ? `LOWER ${formatReading(stations[0].elevation)} · UPPER ${formatReading(stations[2].elevation)}`
+          : mainArrayActive
+            ? "MAIN ARRAY ONLINE · RECORD EACH STATION WITH E"
+            : "FIND THE PRIMARY CONTROL · PRESS E TO ACTIVATE",
       940,
       48
     );
@@ -461,17 +474,40 @@
     drawOverlay();
   }
 
+  function showComparison() {
+    comparisonLowerReading.textContent = `${formatReading(stations[0].elevation)} m`;
+    comparisonUpperReading.textContent = `${formatReading(stations[2].elevation)} m`;
+    comparisonFeedback.textContent = "Select upper minus lower.";
+    comparison.hidden = false;
+    keys.clear();
+    hint.textContent = "Compare the lower and upper readings, then select the correct elevation difference.";
+    comparison.querySelector("button").focus({ preventScroll: true });
+  }
+
   function completeFacility() {
-    status.classList.remove("offline", "starting");
-    status.classList.add("online");
-    statusText.textContent = "ALL STATIONS MEASURED";
-    results.textContent = stations.map((station) =>
-      `${station.name}: ${formatReading(station.elevation)}`
-    ).join(" · ");
+    const difference = stations[2].elevation - stations[0].elevation;
+    comparisonComplete = true;
+    comparison.hidden = true;
+    syncStatus();
+    results.textContent = `${stations.map((station) =>
+      `${station.name}: ${formatReading(station.elevation)} m`
+    ).join(" · ")} · DIFFERENCE: ${formatReading(difference)} m`;
     completion.hidden = false;
     completion.querySelector("a").focus({ preventScroll: true });
-    hint.textContent = "All three cobalt-alloy measurement stations have recorded their elevations.";
+    hint.textContent = `Correct: ${formatReading(stations[2].elevation)} − ${formatReading(stations[0].elevation)} = ${formatReading(difference)} m.`;
   }
+
+  comparison.querySelectorAll(".difference-choice").forEach((choice) => {
+    choice.addEventListener("click", () => {
+      const selectedDifference = Number(choice.dataset.difference);
+      const correctDifference = stations[2].elevation - stations[0].elevation;
+      if (selectedDifference === correctDifference) {
+        completeFacility();
+      } else {
+        comparisonFeedback.textContent = "Not quite. Subtract the lower reading from the upper reading and try again.";
+      }
+    });
+  });
 
   function update(delta) {
     const direction = (
@@ -576,7 +612,7 @@
           hint.textContent = followingStation
             ? `${station.name} recorded ${formatReading(station.elevation)}. Next: ${followingStation.name}.`
             : `${station.name} recorded ${formatReading(station.elevation)}.`;
-          if (recordedCount() === stations.length) completeFacility();
+          if (recordedCount() === stations.length) showComparison();
         }
       }
     }
@@ -594,6 +630,22 @@
   }
 
   window.addEventListener("keydown", (event) => {
+    if (!comparison.hidden) {
+      if (event.key === "Tab") {
+        const choices = comparison.querySelectorAll(".difference-choice");
+        const firstChoice = choices[0];
+        const lastChoice = choices[choices.length - 1];
+        if (event.shiftKey && document.activeElement === firstChoice) {
+          event.preventDefault();
+          lastChoice.focus();
+        } else if (!event.shiftKey && document.activeElement === lastChoice) {
+          event.preventDefault();
+          firstChoice.focus();
+        }
+      }
+      return;
+    }
+    if (!completion.hidden) return;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(event.code)) {
       event.preventDefault();
     }
