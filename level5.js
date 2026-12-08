@@ -9,6 +9,12 @@
   const hint = document.querySelector("#processing-hint");
   const status = document.querySelector("#supply-status");
   const statusText = document.querySelector("#supply-status-text");
+  const completion = document.querySelector("#production-complete");
+  const resultA = document.querySelector("#production-result-a");
+  const resultB = document.querySelector("#production-result-b");
+  const balanceResult = document.querySelector("#production-balance-result");
+  const level6Unlock = document.querySelector("#level6-unlock");
+  const level6UnlockKey = "belowground.level6Unlocked";
   const width = 960;
   const height = 540;
   const floorY = 475;
@@ -73,6 +79,31 @@
     return chute.supply < chute.capacity
       && Math.abs(chute.supply + 1 - otherChute.supply) <= 1;
   };
+
+  function syncLevel6Unlock() {
+    const unlocked = localStorage.getItem(level6UnlockKey) === "true";
+    level6Unlock.classList.toggle("unlocked", unlocked);
+    level6Unlock.classList.toggle("locked", !unlocked);
+    level6Unlock.textContent = unlocked ? "LEVEL 06 UNLOCKED" : "LEVEL 06 LOCKED";
+    if (unlocked) {
+      level6Unlock.removeAttribute("aria-disabled");
+      level6Unlock.removeAttribute("tabindex");
+    } else {
+      level6Unlock.setAttribute("aria-disabled", "true");
+      level6Unlock.setAttribute("tabindex", "-1");
+    }
+  }
+
+  function completeProduction() {
+    localStorage.setItem(level6UnlockKey, "true");
+    syncLevel6Unlock();
+    resultA.textContent = `${chutes[0].supply} / ${chutes[0].target} units`;
+    resultB.textContent = `${chutes[1].supply} / ${chutes[1].target} units`;
+    balanceResult.textContent = `Throughput difference: ${Math.abs(chutes[0].supply - chutes[1].supply)} units · Total routed: ${suppliedCount()}`;
+    hint.textContent = "Balanced production complete. Both chutes met their supply targets; Level 6 is unlocked.";
+    completion.hidden = false;
+    completion.querySelector("a").focus({ preventScroll: true });
+  }
 
   function roundedPanel(x, y, panelWidth, panelHeight, radius, fill, stroke) {
     ctx.beginPath();
@@ -564,9 +595,11 @@
       }
       chute.supply++;
       player.carrying = false;
-      hint.textContent = isSupplyBalanced()
-        ? "BALANCED PRODUCTION COMPLETE! Both outputs met their 3-unit targets without exceeding capacity."
-        : `${chute.name} received ore: ${chute.supply}/${chute.target}. Keep both outputs within one unit of each other.`;
+      if (isSupplyBalanced()) {
+        completeProduction();
+      } else {
+        hint.textContent = `${chute.name} received ore: ${chute.supply}/${chute.target}. Keep both outputs within one unit of each other.`;
+      }
     } else {
       if (isSupplyBalanced()) {
         hint.textContent = "Both output chutes have reached their supply targets.";
@@ -669,6 +702,12 @@
   }
 
   window.addEventListener("keydown", (event) => {
+    if (!completion.hidden) {
+      if (["ArrowLeft", "ArrowRight", "Space"].includes(event.code)) {
+        event.preventDefault();
+      }
+      return;
+    }
     if (["ArrowLeft", "ArrowRight", "Space"].includes(event.code)) {
       event.preventDefault();
     }
@@ -700,6 +739,7 @@
   });
   resizeObserver.observe(canvas);
   canvas.focus({ preventScroll: true });
+  syncLevel6Unlock();
   syncStatus();
   requestAnimationFrame(frame);
 })();

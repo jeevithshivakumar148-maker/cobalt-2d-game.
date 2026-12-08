@@ -20,6 +20,8 @@
           <span id="supply-status-text">CHUTE PANELS 0/2 ACTIVE</span>
         </div>
         <a class="level-unlock unlocked" href="level4.html">LEVEL 04 · FACILITY</a>
+        <a class="level-unlock locked" id="level6-unlock" href="level6.html"
+          aria-disabled="true" tabindex="-1">LEVEL 06 LOCKED</a>
         <div class="depth">DEPTH&nbsp; 05</div>
       </div>
     </header>
@@ -29,6 +31,18 @@
         aria-label="Single-screen cobalt processing chamber with Output Chute A and Output Chute B, conveyor belts, six cobalt deposits, and individual supply meters. Activate both chutes, then keep output supplies within one unit of each other while delivering three units to each chute without exceeding its capacity.">
         Your browser does not support HTML canvas.
       </canvas>
+      <section id="production-complete" class="mission-success" role="dialog" aria-modal="true"
+        aria-labelledby="production-complete-title" hidden>
+        <p class="success-eyebrow">LEVEL 06 UNLOCKED</p>
+        <h2 id="production-complete-title" tabindex="-1">Balanced production complete!</h2>
+        <p>Final supply results</p>
+        <div class="comparison-readings" aria-label="Final output chute supply">
+          <span>OUTPUT A<strong id="production-result-a">0 / 3</strong></span>
+          <span>OUTPUT B<strong id="production-result-b">0 / 3</strong></span>
+        </div>
+        <p id="production-balance-result">Throughput difference: 0 units</p>
+        <a id="level6-continue" class="next-level-link" href="level6.html">Continue to Level 6</a>
+      </section>
     </div>
 
     <footer class="footer">
