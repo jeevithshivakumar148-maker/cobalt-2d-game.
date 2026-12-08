@@ -34,6 +34,7 @@
     { x: 405, width: 150, spawnX: 470, name: "CENTRAL SAFE ZONE" },
     { x: 828, width: 132, spawnX: 870, name: "EXTRACTION SAFE ZONE" }
   ];
+  const safeZoneRoute = [0, centralSafeZoneIndex, safeZones.length - 1];
   const deposits = [
     { x: 232, platform: 1, collected: false },
     { x: 470, platform: 2, collected: false },
@@ -57,8 +58,11 @@
   let completed = false;
   let firstTremorSurvived = false;
   let stableRouteSurvived = false;
+  let safeZoneRouteProgress = 0;
+  let navigationStarted = false;
   let handledTremorCycle = -1;
   let handledStableRouteCycle = -1;
+  let handledNavigationCycle = -1;
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const collectedCount = () => deposits.filter((deposit) => deposit.collected).length;
@@ -74,6 +78,15 @@
     stableRouteActive()
     && tremorPhase() >= warningStartsAt
     && !tremorActive();
+  const safeZoneNavigationActive = () =>
+    stableRouteSurvived
+    && safeZoneRouteProgress < safeZoneRoute.length
+    && Math.floor(elapsed / tremorPeriod) > handledStableRouteCycle;
+  const safeZoneNavigationWarning = () =>
+    safeZoneNavigationActive()
+    && tremorPhase() >= warningStartsAt
+    && !tremorActive();
+  const nextSafeZoneIndex = () => safeZoneRoute[safeZoneRouteProgress];
   const secondsUntilTremor = () =>
     Math.ceil(Math.max(0, tremorPeriod - tremorPhase() - tremorDuration));
   const playerCenterX = () => player.x + player.width / 2;
@@ -156,9 +169,25 @@
     } else if (firstTremorSurvived && !stableRouteSurvived) {
       message = "FIRST TREMOR SURVIVED · PREPARE FOR PHASE 2";
       statusClass = "online";
-    } else if (stableRouteSurvived && tremorActive()) {
+    } else if (stableRouteSurvived && tremorActive() && !safeZoneNavigationActive()) {
       message = "STABLE ROUTE SURVIVED · KEEP MOVING";
       statusClass = "online";
+    } else if (tremorActive() && safeZoneNavigationActive()) {
+      message = inSafeZone ? "PHASE 3 · SHELTERED · KEEP MOVING" : "TREMOR ACTIVE · REACH A SAFE ZONE";
+      statusClass = inSafeZone ? "online" : "starting";
+    } else if (safeZoneNavigationWarning()) {
+      const targetReached = safeZoneAtPlayer() === nextSafeZoneIndex();
+      message = targetReached
+        ? `WARNING · NEXT ZONE SECURED · ${secondsUntilTremor()}s`
+        : `WARNING · REACH ${safeZones[nextSafeZoneIndex()].name.split(" ")[0]} · ${secondsUntilTremor()}s`;
+      statusClass = targetReached ? "online" : "starting";
+    } else if (safeZoneNavigationActive()) {
+      const zoneName = safeZones[nextSafeZoneIndex()].name.split(" ")[0];
+      message = `PHASE 3 · ${safeZoneRouteProgress + 1}/3 ${zoneName} · ${secondsUntilTremor()}s`;
+      statusClass = "starting";
+    } else if (stableRouteSurvived && safeZoneRouteProgress === safeZoneRoute.length) {
+      message = `SAFE ZONE ROUTE COMPLETE · ORE ${collectedCount()}/${deposits.length}`;
+      statusClass = inSafeZone || stableLedgeAtPlayer() ? "online" : "starting";
     } else if (stableRouteSurvived && firstTremorSurvived) {
       message = `STABLE ROUTE CLEARED · ORE ${collectedCount()}/${deposits.length}`;
       statusClass = inSafeZone || stableLedgeAtPlayer() ? "online" : "starting";
@@ -286,14 +315,16 @@
       const zone = safeZones[i];
       const center = zone.x + zone.width / 2;
       const active = safeZoneAtPlayer() === i;
-      const warningTarget = firstTremorWarning() && i === centralSafeZoneIndex;
+      const routeTarget = safeZoneNavigationActive() && i === nextSafeZoneIndex();
+      const warningTarget = (firstTremorWarning() && i === centralSafeZoneIndex)
+        || (safeZoneNavigationWarning() && routeTarget);
       const pulse = .72 + Math.sin(elapsed * 4 + i) * .16;
       ctx.save();
       ctx.globalAlpha = pulse;
-      ctx.shadowColor = warningTarget ? "#ffc56b" : "#6bffde";
+      ctx.shadowColor = warningTarget ? "#ffc56b" : routeTarget ? "#9affd9" : "#6bffde";
       ctx.shadowBlur = active || tremorActive() ? 22 : 12;
-      ctx.fillStyle = warningTarget ? "#ffcc7044" : active ? "#51f0c933" : "#43d7e322";
-      ctx.strokeStyle = warningTarget ? "#ffd98e" : active ? "#aaffdf" : "#71e5e9";
+      ctx.fillStyle = warningTarget ? "#ffcc7044" : routeTarget ? "#75ffdd44" : active ? "#51f0c933" : "#43d7e322";
+      ctx.strokeStyle = warningTarget ? "#ffd98e" : routeTarget || active ? "#aaffdf" : "#71e5e9";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.roundRect(zone.x + 5, floorY - 13, zone.width - 10, 19, 7);
@@ -305,11 +336,11 @@
       ctx.stroke();
       ctx.restore();
 
-      ctx.fillStyle = warningTarget ? "#ffe0a2" : active ? "#c8ffe8" : "#a8e8ec";
+      ctx.fillStyle = warningTarget ? "#ffe0a2" : routeTarget || active ? "#c8ffe8" : "#a8e8ec";
       ctx.font = "800 7px ui-sans-serif, system-ui";
       ctx.textAlign = "center";
       ctx.fillText(
-        warningTarget ? "TARGET SAFE ZONE" : zone.name,
+        warningTarget ? "TARGET SAFE ZONE" : routeTarget ? `NEXT: ${zone.name}` : zone.name,
         i === 0 ? zone.x + zone.width + 10 : center,
         floorY - 19
       );
@@ -480,17 +511,25 @@
     const active = tremorActive();
     const warning = firstTremorWarning();
     const routeWarning = stableRouteWarning();
+    const navigationWarning = safeZoneNavigationWarning();
+    const navigationActive = safeZoneNavigationActive();
     const tremorTime = active
       ? Math.ceil(tremorDuration - (phase - (tremorPeriod - tremorDuration)))
       : secondsUntilTremor();
     ctx.textAlign = "right";
-    ctx.fillStyle = active || warning || routeWarning ? "#ffbd77" : "#c5e8f1";
+    ctx.fillStyle = active || warning || routeWarning || navigationWarning ? "#ffbd77" : "#c5e8f1";
     ctx.font = "800 10px ui-sans-serif, system-ui";
     ctx.fillText(
-      routeWarning
+      navigationWarning
+        ? `SAFE ZONE WARNING · ${tremorTime}s`
+        : routeWarning
         ? `STABLE LEDGE WARNING · ${tremorTime}s`
         : warning
         ? `FIRST TREMOR WARNING · ${tremorTime}s`
+        : navigationActive
+          ? active
+            ? `SAFE ZONE TREMOR · ${tremorTime}s`
+            : `SAFE ZONE ROUTE · ${safeZoneRouteProgress + 1}/3`
         : active
           ? `MAGNETIC TREMOR · ${tremorTime}s`
           : stableRouteSurvived
@@ -502,16 +541,24 @@
     ctx.font = "10px ui-sans-serif, system-ui";
     ctx.fillStyle = "#d2e0eb";
     ctx.fillText(
-      routeWarning
+      navigationWarning
+        ? `NEXT CHECKPOINT: ${safeZones[nextSafeZoneIndex()].name} · SHELTER BEFORE TREMOR`
+        : routeWarning
         ? "REACH A CYAN STABLE LEDGE BEFORE THE TREMOR"
         : warning
         ? "WARNING · REACH THE CENTRAL SAFE ZONE"
+        : navigationActive
+          ? active
+            ? "SHELTER IN ANY SAFE ZONE · FOLLOW THE NEXT CHECKPOINT"
+            : `PHASE 3 · NEXT ${safeZones[nextSafeZoneIndex()].name} · TREMOR IN ${tremorTime}s`
         : active
             ? !firstTremorSurvived
               ? "FIRST TREMOR · SHELTER IN THE CENTRAL SAFE ZONE"
               : stableRouteSurvived || !stableRouteActive()
                 ? "UNSTABLE LEDGES DROP · STABLE LEDGES HOLD"
                 : "UNSTABLE LEDGES DROP · LAND ON A STABLE LEDGE"
+          : stableRouteSurvived && safeZoneRouteProgress === safeZoneRoute.length
+            ? "SAFE ZONE ROUTE COMPLETE · RECOVER ALL ORE"
           : stableRouteSurvived
             ? `NEXT TREMOR IN ${tremorTime}s · UNSTABLE LEDGES WILL DROP`
             : firstTremorSurvived
@@ -525,28 +572,45 @@
   function drawTremorWarning() {
     const firstWarning = firstTremorWarning();
     const routeWarning = stableRouteWarning();
-    if (!firstWarning && !routeWarning) return;
+    const navigationWarning = safeZoneNavigationWarning();
+    if (!firstWarning && !routeWarning && !navigationWarning) return;
     const pulse = .78 + Math.sin(elapsed * 12) * .16;
     const targetSecured = firstWarning
       ? safeZoneAtPlayer() === centralSafeZoneIndex
-      : stableLedgeAtPlayer();
+      : routeWarning
+        ? stableLedgeAtPlayer()
+        : safeZoneAtPlayer() === nextSafeZoneIndex();
     ctx.save();
     ctx.globalAlpha = pulse;
-    roundedPanel(300, 15, 360, 58, 8, routeWarning ? "#173a3bed" : "#4a2d32ed", routeWarning ? "#9affd9" : "#ffd17c");
+    roundedPanel(
+      300,
+      15,
+      360,
+      58,
+      8,
+      routeWarning ? "#173a3bed" : "#4a2d32ed",
+      routeWarning ? "#9affd9" : "#ffd17c"
+    );
     ctx.fillStyle = routeWarning ? "#baffde" : "#ffe1a0";
     ctx.font = "900 10px ui-sans-serif, system-ui";
     ctx.textAlign = "center";
     ctx.fillText(
-      routeWarning ? "UNSTABLE PLATFORMS · STABLE ROUTE WARNING" : "FIRST MAGNETIC TREMOR WARNING",
+      navigationWarning
+        ? "SAFE ZONE NAVIGATION · TREMOR WARNING"
+        : routeWarning
+          ? "UNSTABLE PLATFORMS · STABLE ROUTE WARNING"
+          : "FIRST MAGNETIC TREMOR WARNING",
       480,
       36
     );
     ctx.fillStyle = targetSecured ? "#baffde" : "#fff3d4";
     ctx.font = "800 8px ui-sans-serif, system-ui";
     ctx.fillText(
-      `${routeWarning
-        ? targetSecured ? "STABLE LEDGE SECURED" : "JUMP TO A STABLE LEDGE"
-        : targetSecured ? "SAFE ZONE SECURED" : "REACH CENTRAL SAFE ZONE"} · ${secondsUntilTremor()}s`,
+      `${navigationWarning
+        ? targetSecured ? "CHECKPOINT REACHED" : `NEXT: ${safeZones[nextSafeZoneIndex()].name}`
+        : routeWarning
+          ? targetSecured ? "STABLE LEDGE SECURED" : "JUMP TO A STABLE LEDGE"
+          : targetSecured ? "SAFE ZONE SECURED" : "REACH CENTRAL SAFE ZONE"} · ${secondsUntilTremor()}s`,
       480,
       56
     );
@@ -557,7 +621,9 @@
     const deposit = nearestDeposit();
     const zoneIndex = safeZoneAtPlayer();
     let message = "";
-    if (stableRouteWarning() && !stableLedgeAtPlayer()) {
+    if (safeZoneNavigationWarning() && zoneIndex !== nextSafeZoneIndex()) {
+      message = "PHASE 3 · REACH NEXT SAFE ZONE";
+    } else if (stableRouteWarning() && !stableLedgeAtPlayer()) {
       message = "PHASE 2 · JUMP TO A STABLE LEDGE";
     } else if (firstTremorWarning() && zoneIndex !== centralSafeZoneIndex) {
       message = "WARNING · REACH CENTRAL SAFE ZONE";
@@ -574,7 +640,11 @@
 
     const promptWidth = 166;
     const x = clamp(playerCenterX() - promptWidth / 2, 8, width - promptWidth - 8);
-    const promptOffset = message.startsWith("WARNING") || message.startsWith("PHASE 2") ? 68 : 28;
+    const promptOffset = message.startsWith("WARNING")
+      || message.startsWith("PHASE 2")
+      || message.startsWith("PHASE 3")
+      ? 68
+      : 28;
     const y = clamp(player.y - promptOffset, 12, floorY - 28);
     roundedPanel(x, y, promptWidth, 20, 5, "#15263bed", "#78eaff");
     ctx.fillStyle = "#e9fbff";
@@ -676,6 +746,12 @@
       lastSafeZoneIndex = activeSafeZone;
       hint.textContent = `${safeZones[activeSafeZone].name} reached. Tremors cannot destabilize this zone.`;
     }
+    if (safeZoneNavigationActive() && activeSafeZone === nextSafeZoneIndex()) {
+      safeZoneRouteProgress += 1;
+      hint.textContent = safeZoneRouteProgress === safeZoneRoute.length
+        ? "Safe-zone route complete! All three shelters reached in order. Recover the cobalt and extract."
+        : `${safeZones[activeSafeZone].name} checkpoint reached. Next: ${safeZones[nextSafeZoneIndex()].name}. Watch the tremor warning.`;
+    }
 
     if (keys.has("interact")) {
       keys.delete("interact");
@@ -683,6 +759,10 @@
     }
     elapsed += delta;
     const tremorCycle = Math.floor(elapsed / tremorPeriod);
+    if (safeZoneNavigationActive() && !navigationStarted) {
+      navigationStarted = true;
+      hint.textContent = `Phase 3: reach ${safeZones[nextSafeZoneIndex()].name}, then follow the route. Get to any safe zone when the tremor warning appears.`;
+    }
     if (
       tremorActive()
       && !firstTremorSurvived
@@ -721,6 +801,25 @@
         player.grounded = true;
         lastSafeZoneIndex = centralSafeZoneIndex;
         hint.textContent = "The tremor removed unstable ledges. Jump onto a highlighted stable ledge before the next warning.";
+      }
+    }
+    if (
+      tremorActive()
+      && safeZoneNavigationActive()
+      && tremorCycle !== handledNavigationCycle
+    ) {
+      handledNavigationCycle = tremorCycle;
+      const zoneIndex = safeZoneAtPlayer();
+      if (zoneIndex < 0) {
+        const zone = safeZones[lastSafeZoneIndex];
+        player.x = zone.spawnX;
+        player.y = floorY - player.height;
+        player.velocityX = 0;
+        player.velocityY = 0;
+        player.grounded = true;
+        hint.textContent = `Tremor caught you outside a safe zone. Returned to ${zone.name}; continue toward ${safeZones[nextSafeZoneIndex()].name}.`;
+      } else {
+        hint.textContent = `${safeZones[zoneIndex].name} held through the tremor. Next checkpoint: ${safeZones[nextSafeZoneIndex()].name}.`;
       }
     }
     syncStatus();
