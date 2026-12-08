@@ -234,6 +234,40 @@ h1 {
   outline-offset: 3px;
 }
 
+.level4-frame {
+  display: grid;
+  min-height: clamp(320px, 48vw, 520px);
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(ellipse at 50% 35%, #24687a88, transparent 48%),
+    linear-gradient(180deg, #1d2f49, #142238);
+}
+
+.level4-preview {
+  width: min(520px, 100%);
+  padding: 32px;
+  border: 1px solid #77f2c5;
+  border-radius: 15px;
+  background: linear-gradient(145deg, #163d49eF, #242845f5 72%, #362946f5);
+  color: #eaf8f5;
+  text-align: center;
+  box-shadow: 0 18px 55px #05090bcc, 0 0 38px #59e7c24a, inset 0 1px #ffffff24;
+}
+
+.level4-preview h2 {
+  margin: 0;
+  color: #fff7dd;
+  font-size: clamp(24px, 4vw, 32px);
+}
+
+.level4-preview > p:not(.success-eyebrow) {
+  margin: 10px 0 20px;
+  color: #d3e2e8;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 @keyframes success-enter {
   from { opacity: 0; transform: translate(-50%, -46%) scale(.96); }
   to { opacity: 1; transform: translate(-50%, -50%) scale(1); }

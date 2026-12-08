@@ -20,6 +20,7 @@
           <span id="shaft-status-text">ELEVATION READINGS 0/2</span>
         </div>
         <a class="level-unlock unlocked" href="index.html">LEVEL 02 · LAB</a>
+        <a class="level-unlock locked" id="level4-unlock" href="level4.html" aria-disabled="true" tabindex="-1">LEVEL 04 LOCKED</a>
         <div class="depth">DEPTH&nbsp; 03</div>
       </div>
     </header>
@@ -30,10 +31,10 @@
         Your browser does not support HTML canvas.
       </canvas>
       <section id="shaft-complete" class="mission-success" role="status" aria-live="polite" hidden>
-        <p class="success-eyebrow">SHAFT SURVEY COMPLETE</p>
-        <h2>Vertical route mapped!</h2>
-        <p>All cobalt collected and the elevation readings compared. The shaft survey is complete.</p>
-        <a class="next-level-link" href="index.html">Return to the Lab</a>
+        <p class="success-eyebrow">LEVEL 3 COMPLETE</p>
+        <h2>Shaft measurement complete!</h2>
+        <p id="shaft-results">Elevation readings and their difference will appear here.</p>
+        <a id="level4-continue" class="next-level-link" href="level4.html">Continue to Level 4</a>
       </section>
     </div>
 

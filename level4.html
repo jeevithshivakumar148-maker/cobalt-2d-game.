@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#162b40">
+  <title>Belowground — Level 4: Cobalt-Alloy Measurement Systems</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game">
+    <header class="topline">
+      <div>
+        <p class="eyebrow">Measurement systems · Level 04</p>
+        <h1>Cobalt-alloy measurement facility</h1>
+      </div>
+      <div class="top-badges">
+        <div class="equipment-status offline" id="facility-status" role="status" aria-live="polite">
+          <span class="status-led" aria-hidden="true"></span>
+          <span id="facility-status-text">ARRAYS ONLINE 0/3</span>
+        </div>
+        <a class="level-unlock unlocked" href="level3.html">LEVEL 03 · SHAFT</a>
+        <div class="depth">DEPTH&nbsp; 04</div>
+      </div>
+    </header>
+
+    <div class="frame">
+      <canvas id="facility" width="960" height="540" tabindex="0" role="img"
+        aria-label="Single-screen underground cobalt-alloy measurement facility with three hypsometer arrays at different elevations, metallic catwalks, connected pipes and control panels. Move and jump, climb ladders, and press E beside each array to record its reading.">
+        Your browser does not support HTML canvas.
+      </canvas>
+      <section id="facility-complete" class="mission-success" role="status" aria-live="polite" hidden>
+        <p class="success-eyebrow">MEASUREMENT CYCLE COMPLETE</p>
+        <h2>All arrays recorded!</h2>
+        <p id="facility-results">Elevation readings will appear here.</p>
+        <a class="next-level-link" href="level3.html">Return to the Shaft</a>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <span id="facility-hint">Explore the facility, then press E beside each hypsometer control panel to record its reading.</span>
+      <span class="keys" aria-label="Controls: A and D or left and right to move; W and S or up and down to climb ladders; Space to jump; E to read a station">
+        <kbd>←</kbd><kbd>→</kbd><span>move</span>
+        <span class="key-separator">·</span><kbd>↑</kbd><kbd>↓</kbd><span>climb</span>
+        <span class="key-separator">·</span><kbd>Space</kbd><span>jump</span>
+        <span class="key-separator">·</span><kbd>E</kbd><span>read</span>
+      </span>
+    </footer>
+  </main>
+  <script src="level4.js"></script>
+</body>
+</html>

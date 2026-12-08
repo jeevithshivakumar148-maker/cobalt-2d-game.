@@ -10,6 +10,10 @@
   const status = document.querySelector("#shaft-status");
   const statusText = document.querySelector("#shaft-status-text");
   const successScreen = document.querySelector("#shaft-complete");
+  const resultsText = document.querySelector("#shaft-results");
+  const level4Unlock = document.querySelector("#level4-unlock");
+  const level4Key = "belowground.level4Unlocked";
+  let level4Unlocked = localStorage.getItem(level4Key) === "true";
   const width = 960;
   const height = 540;
   const keys = new Set();
@@ -68,7 +72,7 @@
     status.classList.remove("offline", "starting", "online");
     if (surveyComplete) {
       status.classList.add("online");
-      statusText.textContent = "SHAFT SURVEY COMPLETE";
+      statusText.textContent = "LEVEL 4 UNLOCKED";
     } else if (measurementCompared) {
       status.classList.add("online");
       statusText.textContent = "SHAFT MEASUREMENT COMPLETE";
@@ -481,10 +485,20 @@
   function completeSurvey() {
     if (surveyComplete) return;
     surveyComplete = true;
+    if (!level4Unlocked) {
+      localStorage.setItem(level4Key, "true");
+      level4Unlocked = true;
+    }
+    resultsText.textContent = `Recorded elevations: +${checkpoints[0].elevation} and +${checkpoints[1].elevation}. Difference: +${comparedDifference}.`;
+    level4Unlock.classList.toggle("unlocked", level4Unlocked);
+    level4Unlock.classList.toggle("locked", !level4Unlocked);
+    level4Unlock.setAttribute("aria-disabled", String(!level4Unlocked));
+    level4Unlock.tabIndex = level4Unlocked ? 0 : -1;
+    level4Unlock.textContent = level4Unlocked ? "LEVEL 04 UNLOCKED" : "LEVEL 04 LOCKED";
     syncStatus();
     successScreen.hidden = false;
     successScreen.querySelector("a").focus({ preventScroll: true });
-    hint.textContent = "All shaft cobalt collected and both measurements recorded. Survey complete!";
+    hint.textContent = "Level 3 complete. Elevation results displayed and Level 4 unlocked.";
   }
 
   function update(delta) {
@@ -629,7 +643,9 @@
         comparedDifference = Math.abs(checkpoints[1].elevation - checkpoints[0].elevation);
         measurementCompared = true;
         syncStatus();
-        hint.textContent = `Readings compared: +${checkpoints[1].elevation} - +${checkpoints[0].elevation} = +${comparedDifference}. Shaft measurement complete!`;
+        hint.textContent = routeProgress === routePlatforms.length && collectedCount() === ores.length
+          ? `Readings compared: +${checkpoints[1].elevation} - +${checkpoints[0].elevation} = +${comparedDifference}. Shaft measurement complete!`
+          : `Difference: +${comparedDifference}. Finish the platform route and collect all cobalt to unlock Level 4.`;
       } else if (nearbyComparator) {
         hint.textContent = `Shaft measurement complete. Elevation difference: +${comparedDifference}.`;
       } else if (recordedCount() === checkpoints.length && collectedCount() === ores.length) {
@@ -643,6 +659,7 @@
       !surveyComplete
       && measurementCompared
       && recordedCount() === checkpoints.length
+      && routeProgress === routePlatforms.length
       && collectedCount() === ores.length
     ) {
       completeSurvey();
@@ -680,6 +697,9 @@
     if (event.code === "Space") keys.delete("jump");
   });
   window.addEventListener("blur", () => keys.clear());
+  level4Unlock.addEventListener("click", (event) => {
+    if (!level4Unlocked) event.preventDefault();
+  });
 
   const resizeObserver = new ResizeObserver(() => {
     const rect = canvas.getBoundingClientRect();
@@ -689,6 +709,11 @@
     ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
   });
   resizeObserver.observe(canvas);
+  level4Unlock.classList.toggle("unlocked", level4Unlocked);
+  level4Unlock.classList.toggle("locked", !level4Unlocked);
+  level4Unlock.setAttribute("aria-disabled", String(!level4Unlocked));
+  level4Unlock.tabIndex = level4Unlocked ? 0 : -1;
+  level4Unlock.textContent = level4Unlocked ? "LEVEL 04 UNLOCKED" : "LEVEL 04 LOCKED";
   syncStatus();
   canvas.focus({ preventScroll: true });
   requestAnimationFrame(frame);
