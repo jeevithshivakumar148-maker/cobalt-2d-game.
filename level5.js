@@ -28,7 +28,8 @@
       beltWidth: 410,
       accent: "#67e4ff",
       active: false,
-      supply: 0
+      supply: 0,
+      target: 2
     },
     {
       name: "OUTPUT B",
@@ -38,7 +39,8 @@
       beltWidth: 410,
       accent: "#c5a0ff",
       active: false,
-      supply: 0
+      supply: 0,
+      target: 2
     }
   ];
   const player = {
@@ -61,6 +63,7 @@
   const suppliedCount = () => chutes.reduce((total, chute) => total + chute.supply, 0);
   const activeChuteCount = () => chutes.filter((chute) => chute.active).length;
   const allChutesActive = () => activeChuteCount() === chutes.length;
+  const isSupplyBalanced = () => chutes.every((chute) => chute.supply >= chute.target);
 
   function roundedPanel(x, y, panelWidth, panelHeight, radius, fill, stroke) {
     ctx.beginPath();
@@ -76,18 +79,19 @@
 
   function syncStatus() {
     const supplied = suppliedCount();
-    const complete = supplied === deposits.length;
+    const complete = isSupplyBalanced();
     const activeCount = activeChuteCount();
+    const targets = `A${chutes[0].supply}/${chutes[0].target} B${chutes[1].supply}/${chutes[1].target}`;
     const statusClass = activeCount === chutes.length
       ? "online"
       : activeCount > 0 || player.carrying || supplied > 0 ? "starting" : "offline";
     const message = activeCount < chutes.length
       ? `CHUTE PANELS ${activeCount}/${chutes.length} ACTIVE`
-      : player.carrying
-        ? `CARRY 1 · A${chutes[0].supply} B${chutes[1].supply}`
-        : complete
-          ? `ALL ORE ROUTED · A${chutes[0].supply} B${chutes[1].supply}`
-          : `CHUTES READY · A${chutes[0].supply} B${chutes[1].supply}`;
+      : complete
+        ? `SUPPLY BALANCED · ${targets}`
+        : player.carrying
+          ? `CARRY ORE · ${targets}`
+          : `BALANCE SUPPLY · ${targets}`;
 
     if (!status.classList.contains(statusClass)) {
       status.classList.remove("offline", "starting", "online");
@@ -285,17 +289,18 @@
     ctx.textAlign = "center";
     ctx.fillStyle = "#a9bfd2";
     ctx.font = "700 7px ui-sans-serif, system-ui";
-    ctx.fillText("SUPPLY MONITOR", x, 303);
+    ctx.fillText("SUPPLY / TARGET", x, 303);
     ctx.fillStyle = chute.active ? chute.accent : "#8492a5";
-    ctx.font = "800 15px ui-sans-serif, system-ui";
-    ctx.fillText(String(chute.supply).padStart(2, "0"), x - 14, 328);
-    ctx.fillStyle = "#d9e3ed";
-    ctx.font = "700 6px ui-sans-serif, system-ui";
-    ctx.fillText("ORE UNITS", x + 17, 328);
+    ctx.font = "800 11px ui-sans-serif, system-ui";
+    ctx.fillText(
+      `${String(chute.supply).padStart(2, "0")} / ${String(chute.target).padStart(2, "0")}`,
+      x,
+      328
+    );
     ctx.fillStyle = "#40536a";
     ctx.fillRect(x - 32, 337, 64, 4);
     ctx.fillStyle = chute.active ? chute.accent : "#65758a";
-    ctx.fillRect(x - 32, 337, 64 * chute.supply / deposits.length, 4);
+    ctx.fillRect(x - 32, 337, 64 * Math.min(chute.supply / chute.target, 1), 4);
 
     ctx.fillStyle = "#aebfd0";
     ctx.fillRect(x - 37, 376, 74, 31);
@@ -307,14 +312,19 @@
       x,
       392
     );
-    ctx.fillStyle = chute.active ? chute.supply > 0 ? "#83ffd0" : chute.accent : "#ff887d";
+    const targetMet = chute.supply >= chute.target;
+    ctx.fillStyle = chute.active ? targetMet ? "#83ffd0" : chute.accent : "#ff887d";
     ctx.beginPath();
     ctx.arc(x, 412, 4, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#c0d0e0";
     ctx.font = "700 8px ui-sans-serif, system-ui";
-    ctx.fillText(!chute.active ? "OFFLINE" : chute.supply > 0 ? "FLOWING" : "READY", x, 430);
+    ctx.fillText(
+      !chute.active ? "OFFLINE" : targetMet ? "TARGET MET" : "BALANCE",
+      x,
+      430
+    );
   }
 
   function drawOreDeposit(deposit) {
@@ -446,7 +456,7 @@
       ctx.font = "700 7px ui-sans-serif, system-ui";
       ctx.textAlign = "center";
       ctx.fillText(
-        `${chute.name.slice(-1)} · ${chute.active ? "ONLINE" : "OFFLINE"} · ${String(chute.supply).padStart(2, "0")}`,
+        `${chute.name.slice(-1)} · ${chute.active ? "ONLINE" : "OFFLINE"} · ${String(chute.supply).padStart(2, "0")}/${String(chute.target).padStart(2, "0")}`,
         panelX + 51,
         57
       );
@@ -467,8 +477,10 @@
     ctx.fillStyle = "#c0d0e0";
     ctx.font = "10px ui-sans-serif, system-ui";
     ctx.fillText(
-      allChutesActive()
-        ? "COLLECT COBALT · ROUTE ORE TO EITHER OUTPUT"
+      isSupplyBalanced()
+        ? "SUPPLY BALANCED · BOTH TARGETS MET"
+        : allChutesActive()
+        ? "SUPPLY TARGETS · A 02/02 · B 02/02"
         : "EXPLORE · ACTIVATE BOTH CONTROL PANELS WITH E",
       940,
       48
@@ -522,10 +534,20 @@
         hint.textContent = "Carry the cobalt ore to either supply panel and press E to route it.";
         return;
       }
+      if (chute.supply >= chute.target) {
+        hint.textContent = `${chute.name} has reached its target. Carry the ore to the other output.`;
+        return;
+      }
       chute.supply++;
       player.carrying = false;
-      hint.textContent = `${chute.name} received ore. Its monitor now shows ${chute.supply} unit${chute.supply === 1 ? "" : "s"}.`;
+      hint.textContent = isSupplyBalanced()
+        ? "SUPPLY BALANCED! Both output chutes have reached their 2-unit targets."
+        : `${chute.name} received ore: ${chute.supply}/${chute.target}. Balance the supply between both outputs.`;
     } else {
+      if (isSupplyBalanced()) {
+        hint.textContent = "Both output chutes have reached their supply targets.";
+        return;
+      }
       const deposit = nearestDeposit();
       if (!deposit) {
         hint.textContent = "Move beside a cobalt ore deposit and press E to collect it.";
