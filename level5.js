@@ -68,6 +68,11 @@
   const activeChuteCount = () => chutes.filter((chute) => chute.active).length;
   const allChutesActive = () => activeChuteCount() === chutes.length;
   const isSupplyBalanced = () => chutes.every((chute) => chute.supply >= chute.target);
+  const canRouteTo = (chute) => {
+    const otherChute = chutes.find((candidate) => candidate !== chute);
+    return chute.supply < chute.capacity
+      && Math.abs(chute.supply + 1 - otherChute.supply) <= 1;
+  };
 
   function roundedPanel(x, y, panelWidth, panelHeight, radius, fill, stroke) {
     ctx.beginPath();
@@ -86,16 +91,17 @@
     const complete = isSupplyBalanced();
     const activeCount = activeChuteCount();
     const targets = `A${chutes[0].supply}/${chutes[0].target} B${chutes[1].supply}/${chutes[1].target}`;
+    const imbalance = Math.abs(chutes[0].supply - chutes[1].supply);
     const statusClass = activeCount === chutes.length
       ? "online"
       : activeCount > 0 || player.carrying || supplied > 0 ? "starting" : "offline";
     const message = activeCount < chutes.length
       ? `CHUTE PANELS ${activeCount}/${chutes.length} ACTIVE`
       : complete
-        ? `SUPPLY BALANCED · ${targets}`
+        ? `PRODUCTION BALANCED · ${targets}`
         : player.carrying
-          ? `CARRY ORE · ${targets}`
-          : `BALANCE SUPPLY · ${targets}`;
+          ? `CARRY ORE · Δ${imbalance} · ${targets}`
+          : `THROUGHPUT Δ${imbalance} · ${targets}`;
 
     if (!status.classList.contains(statusClass)) {
       status.classList.remove("offline", "starting", "online");
@@ -309,17 +315,19 @@
     ctx.fillStyle = "#aebfd0";
     ctx.fillRect(x - 37, 376, 74, 31);
     roundedPanel(x - 34, 378, 68, 23, 4, "#18273b", nearby ? "#ffe09a" : "#71849a");
-    const canRoute = player.carrying && chute.supply < chute.capacity;
+    const canRoute = player.carrying && canRouteTo(chute);
     ctx.fillStyle = nearby && (!chute.active || canRoute) ? "#ffe5a0" : "#b9cad8";
     ctx.font = "800 7px ui-sans-serif, system-ui";
     ctx.fillText(
       !chute.active
         ? "E  ACTIVATE"
-        : canRoute
+        : nearby && canRoute
           ? "E  ROUTE ORE"
-          : player.carrying && chute.supply >= chute.capacity
+          : nearby && player.carrying && chute.supply >= chute.capacity
             ? "CAPACITY FULL"
-            : "PANEL ONLINE",
+            : nearby && player.carrying && !canRouteTo(chute)
+              ? "BALANCE · OTHER"
+              : "PANEL ONLINE",
       x,
       392
     );
@@ -489,9 +497,9 @@
     ctx.font = "10px ui-sans-serif, system-ui";
     ctx.fillText(
       isSupplyBalanced()
-        ? "SUPPLY BALANCED · BOTH TARGETS MET"
+        ? "BALANCED PRODUCTION · BOTH TARGETS MET"
         : allChutesActive()
-        ? "DELIVER 3 TO EACH · CAPACITY 3 EACH"
+        ? "KEEP OUTPUTS WITHIN 1 · FINISH 3/3 EACH"
         : "EXPLORE · ACTIVATE BOTH CONTROL PANELS WITH E",
       940,
       48
@@ -549,11 +557,16 @@
         hint.textContent = `${chute.name} is at capacity. Carry the ore to the other output.`;
         return;
       }
+      if (!canRouteTo(chute)) {
+        const otherChute = chutes.find((candidate) => candidate !== chute);
+        hint.textContent = `${chute.name} is ahead. Route to ${otherChute.name} to keep throughput balanced.`;
+        return;
+      }
       chute.supply++;
       player.carrying = false;
       hint.textContent = isSupplyBalanced()
-        ? "SUPPLY BALANCED! Both output chutes have reached their 3-unit targets."
-        : `${chute.name} received ore: ${chute.supply}/${chute.target}. Balance the supply between both outputs.`;
+        ? "BALANCED PRODUCTION COMPLETE! Both outputs met their 3-unit targets without exceeding capacity."
+        : `${chute.name} received ore: ${chute.supply}/${chute.target}. Keep both outputs within one unit of each other.`;
     } else {
       if (isSupplyBalanced()) {
         hint.textContent = "Both output chutes have reached their supply targets.";
@@ -631,6 +644,9 @@
       drawPrompt(deposit.x - 67, player.y - 62, "ACTIVATE BOTH PANELS FIRST", false);
     } else if (player.carrying && chute && chute.supply >= chute.capacity) {
       drawPrompt(chute.panelX - 67, panelPromptY, "CAPACITY FULL · OTHER OUTPUT", false);
+    } else if (player.carrying && chute && !canRouteTo(chute)) {
+      const otherChute = chutes.find((candidate) => candidate !== chute);
+      drawPrompt(chute.panelX - 67, panelPromptY, `BALANCE · ROUTE ${otherChute.name.slice(-1)}`, false);
     } else if (player.carrying && chute) {
       drawPrompt(chute.panelX - 67, panelPromptY, `E  FEED ${chute.name}`, true);
     } else if (player.carrying) {
