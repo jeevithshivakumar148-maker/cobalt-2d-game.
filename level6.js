@@ -837,8 +837,8 @@
   function completeMine() {
     if (completed) return;
     completed = true;
-    results.textContent = `Magnetic cobalt deposits: ${collectedCount()}/${deposits.length} · Tremor-mined: ${tremorMinedOre}/${tremorOreTarget} · Extraction zone: reached safely.`;
-    hint.textContent = "Level 6 complete. All magnetic cobalt has been recovered and extracted.";
+    results.textContent = `Survival successful! Magnetic cobalt deposits: ${collectedCount()}/${deposits.length} · Tremor-mined: ${tremorMinedOre}/${tremorOreTarget} · Extraction zone: reached safely. The game is fully completed.`;
+    hint.textContent = "Survival test successful! All magnetic cobalt has been extracted. The game is fully completed.";
     completion.hidden = false;
     completion.querySelector("a").focus({ preventScroll: true });
     syncStatus();
