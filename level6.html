@@ -4,26 +4,48 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#162b40">
-  <title>Belowground — Level 6: Unlocked</title>
+  <title>Belowground — Level 6: Magnetic Ore Tremors</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="game">
     <header class="topline">
       <div>
-        <p class="eyebrow">Production verified · Level 06</p>
-        <h1>Level 6 unlocked</h1>
+        <p class="eyebrow">Magnetic mine · Level 06</p>
+        <h1>Magnetic ore tremors</h1>
       </div>
       <div class="top-badges">
+        <div class="equipment-status starting" id="tremor-status" role="status" aria-live="polite">
+          <span class="status-led" aria-hidden="true"></span>
+          <span id="tremor-status-text">TREMOR IN 6s</span>
+        </div>
         <a class="level-unlock unlocked" href="level5.html">LEVEL 05 · PRODUCTION</a>
         <div class="depth">DEPTH&nbsp; 06</div>
       </div>
     </header>
 
-    <div class="footer" role="status">
-      <span>Balanced production verified. Both output chutes met their supply targets, and Level 6 access is now available.</span>
-      <a class="next-level-link" href="level5.html">Return to Level 5</a>
+    <div class="frame">
+      <canvas id="magnetic-mine" width="960" height="540" tabindex="0" role="img"
+        aria-label="Single-screen underground cobalt mine with magnetic ore deposits, unstable platforms, glowing energy fields, timed tremors, and three designated safe zones. Use arrow keys to move, Space to jump, and E to collect ore or extract from the exit zone.">
+        Your browser does not support HTML canvas.
+      </canvas>
+      <section id="mine-complete" class="mission-success" role="dialog" aria-modal="true"
+        aria-labelledby="mine-complete-title" hidden>
+        <p class="success-eyebrow">LEVEL 06 COMPLETE</p>
+        <h2 id="mine-complete-title" tabindex="-1">Magnetic ore recovered!</h2>
+        <p id="mine-results">All magnetic cobalt deposits were recovered and extracted safely.</p>
+        <a class="next-level-link" href="level5.html">Return to Level 5</a>
+      </section>
     </div>
+
+    <footer class="footer">
+      <span id="mine-hint">Explore the platforms, collect all four magnetic ore deposits with E, then extract from the far safe zone.</span>
+      <span class="keys" aria-label="Controls: left and right arrows or A and D to move; Space to jump; E to collect magnetic ore or extract">
+        <kbd>←</kbd><kbd>→</kbd><span>move</span>
+        <span class="key-separator">·</span><kbd>Space</kbd><span>jump</span>
+        <span class="key-separator">·</span><kbd>E</kbd><span>collect / extract</span>
+      </span>
+    </footer>
   </main>
   <script src="level6.js"></script>
 </body>
